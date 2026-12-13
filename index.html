@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-arc="corner">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0d1117" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="description" content="Offline zmanim board — Bet Shemesh" />
+    <title>Zmanim Board</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  </head>
+  <body>
+    <svg class="sprite" aria-hidden="true" focusable="false">
+      <symbol id="wx-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2" fill="currentColor" stroke="none"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></symbol>
+      <symbol id="wx-moon" viewBox="0 0 24 24"><path d="M19.5 14.6A8 8 0 1 1 9.4 4.5a6.4 6.4 0 0 0 10.1 10.1z" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="wx-cloud" viewBox="0 0 24 24"><path d="M7 18.5h10.2a4.1 4.1 0 0 0 .4-8.2A6 6 0 0 0 6.2 9.6 4.5 4.5 0 0 0 7 18.5z"/></symbol>
+      <symbol id="wx-partly" viewBox="0 0 24 24"><circle cx="8" cy="8" r="3" fill="currentColor" stroke="none"/><path d="M8 2.2v1.3M2.2 8h1.3M3.9 3.9l.9.9M12.1 3.9l-.9.9"/><path d="M9 20h8.6a3.6 3.6 0 0 0 .3-7.2 5.2 5.2 0 0 0-9.7-.5A3.9 3.9 0 0 0 9 20z"/></symbol>
+      <symbol id="wx-partly-night" viewBox="0 0 24 24"><path d="M10.6 7.8A4.6 4.6 0 0 1 4.4 2.9a4.6 4.6 0 1 0 6.2 4.9z" fill="currentColor" stroke="none"/><path d="M9 20h8.6a3.6 3.6 0 0 0 .3-7.2 5.2 5.2 0 0 0-9.7-.5A3.9 3.9 0 0 0 9 20z"/></symbol>
+      <symbol id="wx-fog" viewBox="0 0 24 24"><path d="M4 9h16M3 13h18M5 17h14"/></symbol>
+      <symbol id="wx-rain" viewBox="0 0 24 24"><path d="M7 14.5h10.2a3.8 3.8 0 0 0 .4-7.6A5.8 5.8 0 0 0 6.4 6.3 4.1 4.1 0 0 0 7 14.5z"/><path d="M8.5 17.5l-1 2.5M12.5 17.5l-1 2.5M16.5 17.5l-1 2.5"/></symbol>
+      <symbol id="wx-snow" viewBox="0 0 24 24"><path d="M7 14.5h10.2a3.8 3.8 0 0 0 .4-7.6A5.8 5.8 0 0 0 6.4 6.3 4.1 4.1 0 0 0 7 14.5z"/><circle cx="8.5" cy="18.5" r="1" fill="currentColor"/><circle cx="12" cy="20" r="1" fill="currentColor"/><circle cx="15.5" cy="18.5" r="1" fill="currentColor"/></symbol>
+      <symbol id="wx-storm" viewBox="0 0 24 24"><path d="M7 14.5h10.2a3.8 3.8 0 0 0 .4-7.6A5.8 5.8 0 0 0 6.4 6.3 4.1 4.1 0 0 0 7 14.5z"/><path d="M12.5 15l-2 3.5h3l-2 3.5" /></symbol>
+      <symbol id="ic-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+    </svg>
+
+    <div id="app">
+      <header class="hdr">
+        <div class="hdr-clock" id="clock"><span class="t-main"></span><span class="t-suf"></span></div>
+        <div class="hdr-item hdr-heb">
+          <div class="l1" id="heb-he" dir="rtl" lang="he"></div>
+          <div class="l2" id="heb-en"></div>
+        </div>
+        <div class="hdr-item hdr-greg">
+          <div class="l1" id="greg-day"></div>
+          <div class="l2" id="greg-date"></div>
+        </div>
+        <div class="hdr-item hdr-parsha">
+          <div class="l1" id="parsha-en"></div>
+          <div class="l2" id="parsha-sub" dir="rtl" lang="he"></div>
+        </div>
+        <div class="hdr-item hdr-wx is-stale" id="wx">
+          <svg class="wx-icon" aria-hidden="true"><use id="wx-use" href="#wx-cloud"></use></svg>
+          <div class="wx-text">
+            <div class="l1" id="wx-temp">—</div>
+            <div class="l2" id="wx-desc">Weather</div>
+          </div>
+        </div>
+        <button class="hdr-gear" id="settings-btn" type="button" aria-label="Settings">
+          <svg aria-hidden="true"><use href="#ic-gear"></use></svg>
+        </button>
+      </header>
+
+      <main class="main">
+        <section class="hero" id="hero" role="button" tabindex="0" aria-label="Next zman">
+          <div class="hero-eyebrow">
+            <span>Next Zman</span><span class="pill" id="hero-tomorrow" hidden>Tomorrow</span>
+          </div>
+          <div class="hero-title">
+            <div class="hero-name"><span id="hero-name"></span> <span class="q" id="hero-q"></span></div>
+            <div class="hero-he" id="hero-he" dir="rtl" lang="he"></div>
+          </div>
+          <div class="hero-time" id="hero-time"><span class="t-main"></span><span class="t-suf"></span></div>
+          <div class="hero-foot">
+            <div class="hero-countdown"><span class="lbl">in</span> <span id="hero-cd"></span></div>
+            <svg class="arc" id="arc" viewBox="0 0 200 122" aria-hidden="true">
+              <defs>
+                <mask id="moon-mask" maskUnits="userSpaceOnUse" x="-12" y="-12" width="24" height="24">
+                  <circle r="9" fill="#fff"></circle>
+                  <circle cx="4.6" cy="-3.2" r="7.6" fill="#000"></circle>
+                </mask>
+              </defs>
+              <line class="arc-horizon" x1="4" y1="100" x2="196" y2="100"></line>
+              <path class="arc-path" d="M16 100A84 84 0 0 1 184 100"></path>
+              <path class="arc-trail" id="arc-trail" d="M16 100A84 84 0 0 1 184 100" pathLength="100" stroke-dasharray="0 100"></path>
+              <circle class="arc-apex" cx="100" cy="16" r="2"></circle>
+              <g id="arc-body" transform="translate(16 100)">
+                <g class="sun-g"><circle class="sun-glow" r="13"></circle><circle class="sun" r="8"></circle></g>
+                <g class="moon-g"><circle class="moon" r="9" mask="url(#moon-mask)"></circle></g>
+              </g>
+              <text class="arc-label" id="arc-left" x="2" y="118" text-anchor="start"></text>
+              <text class="arc-label" id="arc-right" x="198" y="118" text-anchor="end"></text>
+            </svg>
+          </div>
+        </section>
+
+        <ol class="list" id="list" aria-label="Today's zmanim"></ol>
+      </main>
+    </div>
+
+    <div class="overlay" id="overlay" hidden>
+      <div class="card" role="dialog" aria-live="polite">
+        <div class="ov-day" id="ov-day"></div>
+        <div class="ov-name"><span id="ov-name"></span> <span class="ov-q" id="ov-q"></span></div>
+        <div class="ov-he" id="ov-he" dir="rtl" lang="he"></div>
+        <div class="ov-time" id="ov-time"><span class="t-main"></span><span class="t-suf"></span></div>
+        <div class="ov-rel"><span class="ov-rel-label" id="ov-rel-label"></span> <span class="ov-rel-val" id="ov-rel"></span></div>
+        <div class="ov-hint">Tap anywhere to close</div>
+      </div>
+    </div>
+
+    <div class="settings" id="settings" hidden>
+      <div class="sheet" role="dialog" aria-label="Settings">
+        <h2>Settings</h2>
+        <div class="set-row">
+          <span>Theme</span>
+          <div class="seg" data-setting="theme">
+            <button type="button" data-value="auto">Auto</button><button type="button" data-value="light">Light</button><button type="button" data-value="dark">Dark</button>
+          </div>
+        </div>
+        <div class="set-row">
+          <span>Time format</span>
+          <div class="seg" data-setting="timeFormat">
+            <button type="button" data-value="12h">12h</button><button type="button" data-value="24h">24h</button>
+          </div>
+        </div>
+        <div class="set-row">
+          <span>Candle lighting</span>
+          <div class="seg" data-setting="candleMins">
+            <button type="button" data-value="40">40 min</button><button type="button" data-value="20">20 min</button>
+          </div>
+        </div>
+        <div class="set-row">
+          <span>Sun &amp; Moon arc</span>
+          <div class="seg" data-setting="arc">
+            <button type="button" data-value="corner">Corner</button><button type="button" data-value="background">Background</button><button type="button" data-value="off">Off</button>
+          </div>
+        </div>
+        <p class="note" id="settings-status"></p>
+        <button class="done" id="settings-done" type="button">Done</button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

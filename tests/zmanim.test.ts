@@ -1,0 +1,172 @@
+import { describe, expect, it } from 'vitest';
+import { formatTimeString, type YMD } from '../src/time';
+import { DayCache, computeDay, getBoardState, type DaySchedule, type ZmanId } from '../src/zmanim';
+
+const MIN = 60_000;
+const at = (iso: string): number => Date.parse(iso);
+const hhmm = (ms: number): string => formatTimeString(ms, '24h');
+const byId = (day: DaySchedule, id: ZmanId) => {
+  const z = day.zmanim.find((x) => x.id === id);
+  if (!z) throw new Error(`${id} missing on ${day.key}`);
+  return z;
+};
+
+const SUNDAY: YMD = { y: 2026, m: 12, d: 13 };
+const FRIDAY: YMD = { y: 2026, m: 12, d: 18 };
+
+describe('Bet Shemesh zmanim', () => {
+  const day = computeDay(SUNDAY, 40);
+
+  it('lists all 13 weekday zmanim in chronological order, including GRA and MGA', () => {
+    expect(day.zmanim.map((z) => z.id)).toEqual([
+      'alot',
+      'misheyakir',
+      'netz',
+      'shmaMGA',
+      'shmaGRA',
+      'tfillaMGA',
+      'tfillaGRA',
+      'chatzot',
+      'minchaGedola',
+      'minchaKetana',
+      'plag',
+      'shkiah',
+      'tzeit',
+    ]);
+    for (let i = 1; i < day.zmanim.length; i++) {
+      expect(day.zmanim[i].time).toBeGreaterThanOrEqual(day.zmanim[i - 1].time);
+    }
+  });
+
+  it('MGA is earlier than GRA for both Kriat Shema and Tefillah', () => {
+    expect(byId(day, 'shmaMGA').time).toBeLessThan(byId(day, 'shmaGRA').time);
+    expect(byId(day, 'tfillaMGA').time).toBeLessThan(byId(day, 'tfillaGRA').time);
+    // GRA = sunrise + 3 / 4 seasonal hours; MGA = (sunrise-72) + 3 / 4 hours of the 72-min day
+    expect(byId(day, 'shmaGRA').exact).toBeLessThan(byId(day, 'tfillaGRA').exact);
+    expect(byId(day, 'shmaMGA').exact).toBeLessThan(byId(day, 'tfillaMGA').exact);
+  });
+
+  it('produces plausible December times for Bet Shemesh (Asia/Jerusalem)', () => {
+    expect(hhmm(byId(day, 'netz').time) >= '06:25' && hhmm(byId(day, 'netz').time) <= '06:35').toBe(true);
+    expect(hhmm(byId(day, 'shkiah').time) >= '16:32' && hhmm(byId(day, 'shkiah').time) <= '16:42').toBe(true);
+    expect(hhmm(byId(day, 'chatzot').time) >= '11:28' && hhmm(byId(day, 'chatzot').time) <= '11:38').toBe(true);
+    expect(hhmm(byId(day, 'alot').time) < hhmm(byId(day, 'misheyakir').time)).toBe(true);
+  });
+
+  it('rounds "earliest" zmanim up and deadlines down, to whole minutes', () => {
+    for (const z of day.zmanim) expect(z.time % MIN).toBe(0);
+    for (const id of ['alot', 'misheyakir', 'netz', 'minchaGedola', 'minchaKetana', 'plag', 'tzeit'] as const) {
+      const z = byId(day, id);
+      expect(z.time).toBeGreaterThanOrEqual(z.exact);
+      expect(z.time - z.exact).toBeLessThan(MIN);
+    }
+    for (const id of ['shmaMGA', 'shmaGRA', 'tfillaMGA', 'tfillaGRA', 'chatzot', 'shkiah'] as const) {
+      const z = byId(day, id);
+      expect(z.time).toBeLessThanOrEqual(z.exact);
+      expect(z.exact - z.time).toBeLessThan(MIN);
+    }
+  });
+
+  it('is independent of the device timezone', () => {
+    const saved = process.env.TZ;
+    try {
+      process.env.TZ = 'America/New_York';
+      const ny = computeDay(SUNDAY, 40);
+      process.env.TZ = 'Pacific/Kiritimati';
+      const kiri = computeDay(SUNDAY, 40);
+      expect(ny.zmanim.map((z) => z.time)).toEqual(day.zmanim.map((z) => z.time));
+      expect(kiri.zmanim.map((z) => z.time)).toEqual(day.zmanim.map((z) => z.time));
+    } finally {
+      process.env.TZ = saved;
+    }
+  });
+});
+
+describe('candle lighting', () => {
+  it('appears on Erev Shabbat, 40 minutes before Shkiah by default', () => {
+    const fri = computeDay(FRIDAY, 40);
+    expect(fri.zmanim).toHaveLength(14);
+    const candles = byId(fri, 'candles');
+    const shkiah = byId(fri, 'shkiah');
+    expect(Math.floor(shkiah.exact / MIN) * MIN - candles.time).toBe(40 * MIN);
+    expect(candles.time).toBeGreaterThan(byId(fri, 'plag').time);
+    expect(candles.time).toBeLessThan(shkiah.time);
+    expect(candles.q).toBe('40 min');
+  });
+
+  it('honours the 20-minute setting', () => {
+    const fri = computeDay(FRIDAY, 20);
+    const candles = byId(fri, 'candles');
+    expect(Math.floor(byId(fri, 'shkiah').exact / MIN) * MIN - candles.time).toBe(20 * MIN);
+  });
+
+  it('is absent on an ordinary weekday and on Shabbat', () => {
+    expect(computeDay(SUNDAY, 40).zmanim.some((z) => z.id === 'candles')).toBe(false);
+    expect(computeDay({ y: 2026, m: 12, d: 19 }, 40).zmanim.some((z) => z.id === 'candles')).toBe(false);
+  });
+
+  it('appears on a weekday Erev Yom Tov (Erev Pesach 5787)', () => {
+    const erevPesach = computeDay({ y: 2027, m: 4, d: 21 }, 40);
+    expect(erevPesach.zmanim.some((z) => z.id === 'candles')).toBe(true);
+  });
+
+  it('is labelled "from Tzeit" when lighting is after nightfall (Rosh Hashana night 2 on Shabbat)', () => {
+    const rh1 = computeDay({ y: 2026, m: 9, d: 12 }, 40);
+    const candles = byId(rh1, 'candles');
+    expect(candles.q).toBe('from Tzeit');
+    expect(candles.time).toBeGreaterThanOrEqual(byId(rh1, 'tzeit').time);
+    expect(rh1.zmanim[rh1.zmanim.length - 1].id).toBe('candles');
+  });
+});
+
+describe('next-zman rollover', () => {
+  const cache = new DayCache(40);
+  const today = computeDay(SUNDAY, 40);
+  const tomorrow = computeDay({ y: 2026, m: 12, d: 14 }, 40);
+  const tzeit = byId(today, 'tzeit').time;
+
+  it('shows Tzeit as the next zman just before it', () => {
+    const s = getBoardState(tzeit - MIN, cache);
+    expect(s.isTomorrow).toBe(false);
+    expect(s.next.id).toBe('tzeit');
+    expect(s.next.time).toBe(tzeit);
+  });
+
+  it("rolls over to tomorrow's Alot HaShachar the moment Tzeit passes", () => {
+    for (const now of [tzeit, tzeit + 1000, tzeit + 5 * MIN, at('2026-12-13T23:59:59+02:00')]) {
+      const s = getBoardState(now, cache);
+      expect(s.isTomorrow).toBe(true);
+      expect(s.shown.key).toBe('2026-12-14');
+      expect(s.nextIndex).toBe(0);
+      expect(s.next.id).toBe('alot');
+      expect(s.next.time).toBe(byId(tomorrow, 'alot').time);
+    }
+  });
+
+  it('stays on the same Alot across midnight, then advances after it', () => {
+    const afterMidnight = getBoardState(at('2026-12-14T00:00:01+02:00'), cache);
+    expect(afterMidnight.isTomorrow).toBe(false);
+    expect(afterMidnight.next.id).toBe('alot');
+    expect(afterMidnight.next.time).toBe(byId(tomorrow, 'alot').time);
+    const afterAlot = getBoardState(byId(tomorrow, 'alot').time, cache);
+    expect(afterAlot.next.id).toBe('misheyakir');
+  });
+
+  it('always shows a future zman and never moves backwards, minute by minute for two days', () => {
+    let prev = -Infinity;
+    for (let now = at('2026-12-13T00:00:00+02:00'); now < at('2026-12-15T00:00:00+02:00'); now += MIN) {
+      const s = getBoardState(now, cache);
+      expect(s.next.time).toBeGreaterThan(now);
+      expect(s.next.time).toBeGreaterThanOrEqual(prev);
+      expect(s.shown.zmanim[s.nextIndex]).toBe(s.next);
+      for (let i = 0; i < s.nextIndex; i++) expect(s.shown.zmanim[i].time).toBeLessThanOrEqual(now);
+      prev = s.next.time;
+    }
+  });
+
+  it('keeps the day cache bounded', () => {
+    const c = new DayCache(40);
+    for (let d = 1; d <= 20; d++) c.get({ y: 2027, m: 1, d });
+    expect(c.size).toBeLessThanOrEqual(4);
+  });
+});

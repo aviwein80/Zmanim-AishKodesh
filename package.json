@@ -1,0 +1,24 @@
+{
+  "name": "zmanim-board",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Offline-first, ultra-light Zmanim board PWA for a 24/7 landscape tablet (default: Bet Shemesh).",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json && vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "test": "vitest run",
+    "verify:browser": "node scripts/verify-browser.cjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json"
+  },
+  "dependencies": {
+    "@hebcal/core": "^6.17.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}
