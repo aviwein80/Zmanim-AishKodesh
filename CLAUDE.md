@@ -22,14 +22,14 @@ Offline-first PWA that runs 24/7 as a wall board on an old ~2 GB RAM landscape t
 | File | Role |
 |---|---|
 | `config.ts` | Location (Bet Shemesh 31.7470, 34.9881, `Asia/Jerusalem`, `il: true`) and constants |
-| `time.ts` | Timezone-safe helpers (civil date in Asia/Jerusalem, formatting, countdowns); cached `Intl` formatters |
+| `time.ts` | Timezone-safe helpers (civil date in Asia/Jerusalem, formatting); `formatCountdown()` → `1h 22m` / `22m 59s` / `45s` (never `22:59`), used by the UP NEXT card and the overlay; cached `Intl` formatters |
 | `zmanim.ts` | **Pure.** `computeDay()` → 13–14 zmanim (MGA rows carry a 72-min `alt`); `getBoardState()` → next zman + rollover after Tzeit; `getSolarWindow()` for the arc; small bounded day cache |
 | `arc.ts` | **Pure.** Piecewise-linear arc progress (Netz 0 → Chatzot 0.5 → Shkiah 1; Shkiah 0 → Chatzot HaLayla 0.5 → Netz 1) and SVG point math |
 | `calendar.ts` | Hebrew date (switches at Shkiah, "ליל" prefix), parsha (Israel schedule), today's holiday (ranked; BeHaB / Yom Kippur Katan / minor customs hidden; two significant events joined with " · ") |
 | `settings.ts` | `localStorage` settings: theme, 12h/24h, candle offset 40/20, arc placement |
 | `weather.ts` | Open-Meteo fetch every 30 min when online, `AbortController` timeout, cache + stale display |
 | `wakelock.ts` | Screen Wake Lock with re-acquire on visibility; graceful no-op when unsupported |
-| `ui.ts` | Builds the DOM once, then pure "set if changed" renderers |
+| `ui.ts` | Builds the DOM once, then pure "set if changed" renderers. Layout: header (Hebrew date, Gregorian date, parsha, weather, gear); left column = live clock (`#clock`, largest text on screen, plain ink) above the warm-tinted UP NEXT card (`#hero`: badge, name, accent-coloured time, MGA 72 line, countdown, arc); right column = list |
 | `main.ts` | Bootstrap + one self-aligning 1 s `setTimeout` loop; full refresh only on minute/zman boundaries or when the clock jumps backwards |
 | `polyfills.ts` | Must stay the first import of `main.ts` |
 | `sw/sw-template.js` | Service worker template; `vite.config.ts` injects the precache list + content hash at build |
@@ -67,7 +67,8 @@ npm ci
 npm run build            # tsc --noEmit + vite build — must be zero errors
 npm test                 # Vitest: zmanim (GRA+MGA, rollover, from-Tzeit edge), header calendar, arc math
 npm run preview &        # http://localhost:4173/Zmanim1/
-npm run verify:browser   # Playwright (global install): 800x480 + 1024x600 overflow, hero size,
+npm run verify:browser   # Playwright (global install): 800x480 + 1024x600 overflow in auto-12h / light-12h /
+                         # dark-24h, live clock ≥ 1.4× the UP NEXT time, human countdown format,
                          # overlay open + 7 s auto-dismiss, network drop + in-place reload,
                          # offline restart (SW fetches blocked too), zero console errors
 ```

@@ -8,7 +8,9 @@
  *   1. layout: zero horizontal/vertical overflow, nothing clipped or overlapping, at several
  *      simulated moments (day, night/rollover, Erev Shabbat, Rosh Hashana, Chanukah) and in
  *      every arc placement
- *   2. the hero next-zman time is clearly the largest element
+ *   2. the live clock is the largest element, clearly bigger than the UP NEXT time; the
+ *      countdown uses the human format ("1h 22m" / "22m 59s" / "45s", never "22:59")
+ *   Layout is audited in auto-12h, light-12h and dark-24h.
  *   3. tapping a zman opens the enlarged card, which auto-dismisses after ~7 s; tap dismisses early
  *   4. offline restart: browser closed, relaunched with the network disabled (including the
  *      service worker's own fetches) → zmanim, dates and the sun/moon arc all render from the
@@ -41,7 +43,17 @@ const MOMENTS = [
   ['summer-dst', '2027-06-21T05:00:00+03:00'],
   ['rh-5788-from-tzeit-edge', '2027-10-02T18:59:30+03:00'],
   ['erev-pesach-two-holidays', '2027-04-21T10:00:00+03:00'],
+  ['under-a-minute', '2026-12-13T08:22:30+02:00'],
+  ['midday-12h-two-digit-hour', '2026-12-13T12:44:00+02:00'],
 ];
+// Settings variants audited at every moment (theme does not move layout, but cheap to cover).
+const VARIANTS = [
+  ['auto-12h', null],
+  ['light-12h', { theme: 'light', timeFormat: '12h', candleMins: 40, arc: 'corner' }],
+  ['dark-24h', { theme: 'dark', timeFormat: '24h', candleMins: 40, arc: 'corner' }],
+];
+const SETTINGS_KEY = 'zmanim-board:settings:v1';
+const COUNTDOWN_RE = /^(\d+h \d+m|\d+m \d+s|\d+s)$/;
 
 const results = [];
 function check(name, ok, detail = '') {
@@ -77,7 +89,9 @@ async function ensureServer() {
 
 function trackConsole(page, sink) {
   page.on('console', (m) => {
-    if (m.type() === 'error') sink.push(m.text());
+    // Append the source URL: "Failed to load resource" texts do not name it, and the online
+    // check below ignores only weather-API network failures (Open-Meteo rate-limits shared IPs).
+    if (m.type() === 'error') sink.push(`${m.text()}${m.location().url ? ` [${m.location().url}]` : ''}`);
   });
   page.on('pageerror', (e) => sink.push(`pageerror: ${e.message}`));
 }
@@ -121,6 +135,7 @@ function auditLayout() {
   // Text blocks stay inside their containers.
   const containers = [
     ['.hdr', '.hdr > *'],
+    ['.left', '.left > *'],
     ['#hero', '#hero .hero-eyebrow, #hero .hero-name, #hero .hero-he, #hero .hero-time, #hero .hero-countdown'],
     ['#list', '#list .row'],
   ];
@@ -208,26 +223,33 @@ async function verifyViewport(viewport) {
   check(`${tag} service worker controls the page`, await page.evaluate(() => Boolean(navigator.serviceWorker.controller)));
   await page.screenshot({ path: path.join(OUT, `${tag}-live.png`) });
 
-  // Layout at simulated moments, in each arc placement.
-  for (const [name, at] of MOMENTS) {
-    await page.goto(`${URL_BASE}?at=${encodeURIComponent(at)}`, { waitUntil: 'load' });
-    await page.waitForFunction(() => document.querySelector('#hero-time .t-main').textContent.length > 0);
-    for (const placement of ['corner', 'background', 'off']) {
-      await page.evaluate((p) => (document.documentElement.dataset.arc = p), placement);
-      const problems = await page.evaluate(auditLayout);
-      check(`${tag} ${name} [arc=${placement}] no overflow/clipping`, problems.length === 0, problems.slice(0, 4).join('; '));
-    }
-    await page.evaluate(() => (document.documentElement.dataset.arc = 'corner'));
-    await page.screenshot({ path: path.join(OUT, `${tag}-${name}.png`) });
+  // Layout at simulated moments, in each settings variant and arc placement.
+  for (const [variant, stored] of VARIANTS) {
+    await page.evaluate(([k, v]) => (v ? localStorage.setItem(k, v) : localStorage.removeItem(k)), [SETTINGS_KEY, stored && JSON.stringify(stored)]);
+    for (const [name, at] of MOMENTS) {
+      await page.goto(`${URL_BASE}?at=${encodeURIComponent(at)}`, { waitUntil: 'load' });
+      await page.waitForFunction(() => document.querySelector('#hero-time .t-main').textContent.length > 0);
+      const placements = variant === 'auto-12h' ? ['corner', 'background', 'off'] : ['corner'];
+      for (const placement of placements) {
+        await page.evaluate((p) => (document.documentElement.dataset.arc = p), placement);
+        const problems = await page.evaluate(auditLayout);
+        check(`${tag} ${variant} ${name} [arc=${placement}] no overflow/clipping`, problems.length === 0, problems.slice(0, 4).join('; '));
+      }
+      await page.evaluate(() => (document.documentElement.dataset.arc = 'corner'));
+      await page.screenshot({ path: path.join(OUT, `${tag}-${variant}-${name}.png`) });
 
-    const ranking = await page.evaluate(fontRanking);
-    const [top, second] = ranking;
-    check(
-      `${tag} ${name} hero time is the largest element`,
-      top && top.id === 'hero-time' && top.size >= 2 * second.size,
-      ranking.map((r) => `${r.id}:${r.size.toFixed(0)}px`).join(', '),
-    );
+      const ranking = await page.evaluate(fontRanking);
+      const [top, second] = ranking;
+      check(
+        `${tag} ${variant} ${name} live clock is the largest element, UP NEXT time next`,
+        top && top.id === 'clock' && second && second.id === 'hero-time' && top.size >= 1.4 * second.size,
+        ranking.map((r) => `${r.id}:${r.size.toFixed(0)}px`).join(', '),
+      );
+      const cd = await page.textContent('#hero-cd');
+      check(`${tag} ${variant} ${name} countdown is human-readable`, COUNTDOWN_RE.test(cd), `"IN ${cd}"`);
+    }
   }
+  await page.evaluate((k) => localStorage.removeItem(k), SETTINGS_KEY);
 
   // Settings sheet fits; 24h toggle updates times.
   await page.goto(`${URL_BASE}?at=${encodeURIComponent('2026-12-13T13:00:00+02:00')}`, { waitUntil: 'load' });
@@ -264,6 +286,7 @@ async function verifyViewport(viewport) {
     vh: innerHeight,
   }));
   check(`${tag} tapping a zman opens the enlarged card`, ov.name === rowName && ov.time === rowTime && ov.rel.length > 0, `${ov.name} ${ov.time} (${ov.rel})`);
+  check(`${tag} enlarged card countdown is human-readable`, COUNTDOWN_RE.test(ov.rel.replace(/ ago$/, '')), ov.rel);
   check(
     `${tag} enlarged card fits on screen`,
     ov.card.left >= 0 && ov.card.top >= 0 && ov.card.right <= ov.vw && ov.card.bottom <= ov.vh,

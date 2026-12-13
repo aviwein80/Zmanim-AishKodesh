@@ -125,15 +125,21 @@ export function formatGregorian(instant: number): { weekday: string; date: strin
 }
 
 /**
- * Countdown / elapsed text. Future spans round seconds *up* so a countdown reaches 0:00
- * exactly at the zman; elapsed spans round down.
+ * Human-readable countdown / elapsed text (never colon "22:59" form):
+ *   >= 1 h  → "1h 22m"   (no seconds)
+ *   >= 1 m  → "22m 59s"
+ *   <  1 m  → "45s"
+ * Future spans (ms >= 0) round seconds *up* so a countdown reaches "0s" exactly at the zman;
+ * elapsed spans (ms < 0) round down. The caller adds the "in" / "ago" wording.
  */
-export function formatDuration(ms: number): string {
+export function formatCountdown(ms: number): string {
   const total = ms >= 0 ? Math.ceil(ms / 1000) : Math.floor(-ms / 1000);
   const h = Math.floor(total / 3600);
   const m = Math.floor((total % 3600) / 60);
   const s = total % 60;
-  return h > 0 ? `${h}:${pad2(m)}:${pad2(s)}` : `${m}:${pad2(s)}`;
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m ${s}s`;
+  return `${s}s`;
 }
 
 export function pad2(n: number): string {

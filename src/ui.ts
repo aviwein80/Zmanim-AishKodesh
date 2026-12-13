@@ -2,7 +2,7 @@ import { arcPoint } from './arc';
 import type { HeaderInfo } from './calendar';
 import { WEATHER_STALE_MS } from './config';
 import type { ArcPlacement, Settings } from './settings';
-import { formatDuration, formatGregorian, formatTime, type TimeFormat } from './time';
+import { formatCountdown, formatGregorian, formatTime, type TimeFormat } from './time';
 import { describeWeather, type WeatherData } from './weather';
 import { ZMAN_DEFS, roundToMinute, type BoardState, type SolarWindow, type Zman, type ZmanId } from './zmanim';
 
@@ -216,7 +216,7 @@ export class BoardUI {
   }
 
   renderCountdown(state: BoardState, now: number): void {
-    setText(this.heroCd, formatDuration(state.next.time - now));
+    setText(this.heroCd, formatCountdown(state.next.time - now));
     if (this.overlayZman) this.renderOverlayRel(this.overlayZman, now);
   }
 
@@ -279,8 +279,8 @@ export class BoardUI {
 
   private renderOverlayRel(z: Zman, now: number): void {
     const future = z.time > now;
-    setText(this.ovRelLabel, future ? 'Time remaining' : 'Passed');
-    setText(this.ovRel, future ? formatDuration(z.time - now) : `${formatDuration(z.time - now)} ago`);
+    setText(this.ovRelLabel, future ? 'In' : 'Passed');
+    setText(this.ovRel, future ? formatCountdown(z.time - now) : `${formatCountdown(z.time - now)} ago`);
     this.overlay.classList.toggle('is-past', !future);
   }
 

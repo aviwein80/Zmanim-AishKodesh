@@ -30,7 +30,6 @@
 
     <div id="app">
       <header class="hdr">
-        <div class="hdr-clock" id="clock"><span class="t-main"></span><span class="t-suf"></span></div>
         <div class="hdr-item hdr-heb">
           <div class="l1" id="heb-he" dir="rtl" lang="he"></div>
           <div class="l2" id="heb-en"></div>
@@ -56,40 +55,43 @@
       </header>
 
       <main class="main">
-        <section class="hero" id="hero" role="button" tabindex="0" aria-label="Next zman">
-          <div class="hero-eyebrow">
-            <span>Next Zman</span><span class="pill" id="hero-tomorrow" hidden>Tomorrow</span>
-          </div>
-          <div class="hero-title">
-            <div class="hero-name"><span id="hero-name"></span> <span class="q" id="hero-q"></span></div>
-            <div class="hero-he" id="hero-he" dir="rtl" lang="he"></div>
-          </div>
-          <div class="hero-main">
-            <div class="hero-time" id="hero-time"><span class="t-main"></span><span class="t-suf"></span></div>
-            <div class="hero-alt" id="hero-alt" hidden><span class="alt-l"></span> — <span class="t-main"></span><span class="t-suf"></span></div>
-          </div>
-          <div class="hero-foot">
-            <div class="hero-countdown"><span class="lbl">in</span> <span id="hero-cd"></span></div>
-            <svg class="arc" id="arc" viewBox="0 0 200 122" aria-hidden="true">
-              <defs>
-                <mask id="moon-mask" maskUnits="userSpaceOnUse" x="-12" y="-12" width="24" height="24">
-                  <circle r="9" fill="#fff"></circle>
-                  <circle cx="4.6" cy="-3.2" r="7.6" fill="#000"></circle>
-                </mask>
-              </defs>
-              <line class="arc-horizon" x1="4" y1="100" x2="196" y2="100"></line>
-              <path class="arc-path" d="M16 100A84 84 0 0 1 184 100"></path>
-              <path class="arc-trail" id="arc-trail" d="M16 100A84 84 0 0 1 184 100" pathLength="100" stroke-dasharray="0 100"></path>
-              <circle class="arc-apex" cx="100" cy="16" r="2"></circle>
-              <g id="arc-body" transform="translate(16 100)">
-                <g class="sun-g"><circle class="sun-glow" r="13"></circle><circle class="sun" r="8"></circle></g>
-                <g class="moon-g"><circle class="moon" r="9" mask="url(#moon-mask)"></circle></g>
-              </g>
-              <text class="arc-label" id="arc-left" x="2" y="118" text-anchor="start"></text>
-              <text class="arc-label" id="arc-right" x="198" y="118" text-anchor="end"></text>
-            </svg>
-          </div>
-        </section>
+        <div class="left">
+          <div class="now" id="clock" aria-label="Current time"><span class="t-main"></span><span class="t-suf"></span></div>
+          <section class="hero" id="hero" role="button" tabindex="0" aria-label="Up next">
+            <div class="hero-eyebrow">
+              <span class="badge">Up next</span><span class="pill" id="hero-tomorrow" hidden>Tomorrow</span>
+            </div>
+            <div class="hero-title">
+              <div class="hero-name"><span id="hero-name"></span> <span class="q" id="hero-q"></span></div>
+              <div class="hero-he" id="hero-he" dir="rtl" lang="he"></div>
+            </div>
+            <div class="hero-main">
+              <div class="hero-time" id="hero-time"><span class="t-main"></span><span class="t-suf"></span></div>
+              <div class="hero-alt" id="hero-alt" hidden><span class="alt-l"></span> — <span class="t-main"></span><span class="t-suf"></span></div>
+            </div>
+            <div class="hero-foot">
+              <div class="hero-countdown"><span class="lbl">in</span> <span id="hero-cd"></span></div>
+              <svg class="arc" id="arc" viewBox="0 0 200 122" aria-hidden="true">
+                <defs>
+                  <mask id="moon-mask" maskUnits="userSpaceOnUse" x="-12" y="-12" width="24" height="24">
+                    <circle r="9" fill="#fff"></circle>
+                    <circle cx="4.6" cy="-3.2" r="7.6" fill="#000"></circle>
+                  </mask>
+                </defs>
+                <line class="arc-horizon" x1="4" y1="100" x2="196" y2="100"></line>
+                <path class="arc-path" d="M16 100A84 84 0 0 1 184 100"></path>
+                <path class="arc-trail" id="arc-trail" d="M16 100A84 84 0 0 1 184 100" pathLength="100" stroke-dasharray="0 100"></path>
+                <circle class="arc-apex" cx="100" cy="16" r="2"></circle>
+                <g id="arc-body" transform="translate(16 100)">
+                  <g class="sun-g"><circle class="sun-glow" r="13"></circle><circle class="sun" r="8"></circle></g>
+                  <g class="moon-g"><circle class="moon" r="9" mask="url(#moon-mask)"></circle></g>
+                </g>
+                <text class="arc-label" id="arc-left" x="2" y="118" text-anchor="start"></text>
+                <text class="arc-label" id="arc-right" x="198" y="118" text-anchor="end"></text>
+              </svg>
+            </div>
+          </section>
+        </div>
 
         <ol class="list" id="list" aria-label="Today's zmanim"></ol>
       </main>
