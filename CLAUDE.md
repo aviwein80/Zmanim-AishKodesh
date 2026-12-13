@@ -33,6 +33,16 @@ Zmanim definitions (hebcal): Alot 16.1°, Misheyakir 11.5°, Netz/Shkiah sea-lev
 MGA = 72 min fixed (`sofZmanShmaMGA`), Tzeit 8.5°. Display rounding is stringent: "earliest" zmanim round
 **up**, "latest" zmanim round **down**; countdowns/past-state use the same rounded instant.
 Candle lighting comes from hebcal's calendar (Friday + Erev Yom Tov; after-Tzeit cases are labelled).
+All times are computed for `Asia/Jerusalem` regardless of the device timezone.
+
+## Runtime behaviour worth knowing
+- `?at=<ISO with offset>` simulates another moment (clock keeps running), e.g. `?at=2026-12-18T15:50:00%2B02:00`.
+  Used by tests and the browser verifier; never needed in production.
+- Service worker is cache-first for the app shell; a new deploy is picked up on the next navigation.
+  `main.ts` reloads once a day at 03:00 Jerusalem time (only when SW-controlled, uptime > 6 h) as a
+  memory-hygiene safety net, which also applies pending updates.
+- Settings live in `localStorage` key `zmanim-board:settings:v1`; weather cache in `zmanim-board:weather:v1`.
+- Playwright for `verify:browser` is not a dependency (use a global install / `npx playwright install chromium`).
 
 ## Verification (run before every commit)
 ```bash
