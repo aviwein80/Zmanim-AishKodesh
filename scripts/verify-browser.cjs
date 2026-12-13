@@ -10,8 +10,9 @@
  *      every arc placement
  *   2. the hero next-zman time is clearly the largest element
  *   3. tapping a zman opens the enlarged card, which auto-dismisses after ~7 s; tap dismisses early
- *   4. offline restart: browser closed, relaunched with the network disabled → zmanim, dates and
- *      the sun/moon arc all render from the service worker with zero console errors
+ *   4. offline restart: browser closed, relaunched with the network disabled (including the
+ *      service worker's own fetches) → zmanim, dates and the sun/moon arc all render from the
+ *      SW cache with zero console errors; then an in-place reload while offline (the 03:00 path)
  *
  * Requires Playwright (resolved globally or from node_modules). Screenshots → verify-output/.
  */
@@ -38,6 +39,8 @@ const MOMENTS = [
   ['rosh-hashana-from-tzeit', '2026-09-12T19:10:00+03:00'],
   ['chanukah-rosh-chodesh', '2026-12-10T10:00:00+02:00'],
   ['summer-dst', '2027-06-21T05:00:00+03:00'],
+  ['rh-5788-from-tzeit-edge', '2027-10-02T18:59:30+03:00'],
+  ['erev-pesach-two-holidays', '2027-04-21T10:00:00+03:00'],
 ];
 
 const results = [];
@@ -285,17 +288,44 @@ async function verifyViewport(viewport) {
     onlineErrors.filter((e) => !/open-meteo/i.test(e)).length === 0,
     onlineErrors.join(' | '),
   );
+
+  // Network drops while the board is running, then it reloads in place (the 03:00 safety net).
+  // This path — not a cold restart — is where a cache miss (e.g. `Vary: Origin`) blanks the page.
+  const dropErrors = [];
+  trackConsole(page, dropErrors);
+  await ctx.setOffline(true);
+  await page.evaluate(() => location.reload());
+  let dropOk = true;
+  try {
+    await page.waitForFunction(() => document.querySelectorAll('#list .row:not([hidden]) .t-main').length >= 13, null, { timeout: 5000 });
+  } catch {
+    dropOk = false;
+  }
+  const drop = await page.evaluate(() => ({
+    rows: document.querySelectorAll('#list .row:not([hidden])').length,
+    clock: document.querySelector('#clock .t-main')?.textContent || '',
+  }));
+  check(
+    `${tag} network drop + in-place reload keeps the board`,
+    dropOk && drop.rows >= 13 && drop.clock && dropErrors.length === 0,
+    `${drop.rows} rows, clock "${drop.clock}"${dropErrors.length ? ' | ' + dropErrors.join(' | ') : ''}`,
+  );
+  await ctx.setOffline(false);
   await ctx.close();
 
   // ---------------------------------------------------------------- offline restart
   const offlineErrors = [];
   ctx = await launch(userDataDir, viewport, { offline: true });
+  // Launch-time `offline` does not cover fetches made *by the service worker*; this does, so a
+  // cache miss can no longer be silently served from the live server.
+  await ctx.setOffline(true);
   page = ctx.pages()[0] || (await ctx.newPage());
   trackConsole(page, offlineErrors);
-  await page.goto(URL_BASE, { waitUntil: 'load' });
-  await page.waitForFunction(() => document.querySelectorAll('#list .row:not([hidden]) .t-main').length >= 13, null, { timeout: 5000 });
-  await page.waitForTimeout(1500); // let timers / weather / wake-lock code run while offline
-  const off = await page.evaluate(() => {
+  const leaked = [];
+  page.on('response', (r) => {
+    if (r.url().startsWith(URL_BASE) && !r.fromServiceWorker()) leaked.push(r.url().slice(URL_BASE.length) || '/');
+  });
+  const readOffline = () => page.evaluate(() => {
     const rows = [...document.querySelectorAll('#list .row:not([hidden])')];
     const arc = document.querySelector('#arc');
     const body = document.querySelector('#arc-body').getAttribute('transform') || '';
@@ -316,7 +346,14 @@ async function verifyViewport(viewport) {
       arc: `${body} p=${progress} ${night ? 'moon' : 'sun'}`,
     };
   });
+  const waitRows = () =>
+    page.waitForFunction(() => document.querySelectorAll('#list .row:not([hidden]) .t-main').length >= 13, null, { timeout: 5000 });
+  await page.goto(URL_BASE, { waitUntil: 'load' });
+  await waitRows();
+  await page.waitForTimeout(1500); // let timers / weather / wake-lock code run while offline
+  const off = await readOffline();
   check(`${tag} offline restart: network really disabled`, off.online === false);
+  check(`${tag} offline restart: every app file served by the SW cache`, leaked.length === 0, leaked.join(', '));
   check(`${tag} offline restart: all zmanim render`, off.rows >= 13 && off.filled === off.rows, `${off.filled}/${off.rows}`);
   check(`${tag} offline restart: dates + parsha render`, off.heb && off.hebEn && off.greg && off.parsha && off.hero, `${off.heb} | ${off.hebEn} | ${off.greg} | ${off.parsha}`);
   check(`${tag} offline restart: sun/moon arc renders`, off.arcOk, off.arc);
@@ -324,6 +361,22 @@ async function verifyViewport(viewport) {
   check(`${tag} offline restart: no overflow/clipping`, offProblems.length === 0, offProblems.join('; '));
   await page.screenshot({ path: path.join(OUT, `${tag}-offline.png`) });
   check(`${tag} offline restart: zero console errors`, offlineErrors.length === 0, offlineErrors.join(' | '));
+
+  // In-place reload while still offline — what the 03:00 memory-hygiene reload does.
+  await page.reload({ waitUntil: 'load' });
+  let reloadOk = true;
+  try {
+    await waitRows();
+  } catch {
+    reloadOk = false;
+  }
+  const off2 = await readOffline();
+  check(
+    `${tag} offline in-place reload renders the full board`,
+    reloadOk && off2.filled === off2.rows && off2.rows >= 13 && off2.heb && off2.greg && off2.arcOk,
+    `${off2.filled}/${off2.rows} | ${off2.heb} | ${off2.greg}`,
+  );
+  check(`${tag} offline reload: still zero console errors, nothing from the network`, offlineErrors.length === 0 && leaked.length === 0, [...offlineErrors, ...leaked].join(' | '));
   await ctx.close();
   fs.rmSync(userDataDir, { recursive: true, force: true });
 }

@@ -52,7 +52,9 @@ export default defineConfig({
   base: BASE,
   plugins: [serviceWorker()],
   build: {
-    target: 'es2020',
+    // Chromium 73+ (old tablet WebViews): lowers ?. and ?? but keeps BigInt (temporal-polyfill
+    // needs it, so Chrome 67+ / no legacy EdgeHTML is a hard floor). hourCycle 'h23' needs 73.
+    target: ['chrome73', 'edge79', 'firefox72', 'safari14'],
     assetsInlineLimit: 0,
     sourcemap: false,
     reportCompressedSize: true,

@@ -135,6 +135,17 @@
       </div>
     </div>
 
+    <script>
+      // Watchdog for engines that cannot run the module (Chrome < 73 / legacy Edge): say why
+      // instead of showing an empty skeleton forever. main.ts sets window.__zbBoot first thing.
+      setTimeout(function () {
+        if (window.__zbBoot) return;
+        var p = document.createElement('p');
+        p.className = 'too-old';
+        p.textContent = 'This browser is too old for the Zmanim Board. Update Chrome / Android System WebView (version 73 or newer).';
+        document.body.appendChild(p);
+      }, 8000);
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

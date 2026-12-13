@@ -13,6 +13,10 @@ Offline-first PWA that runs 24/7 as a wall board on an old ~2 GB RAM landscape t
   with `@hebcal/core`. The network is only used for weather (optional) and app updates.
 - **No paid / keyed APIs.** Weather = Open-Meteo (free, no key), cached in `localStorage`.
 - **Repo:** personal repo `aviwein80/Zmanim1` only. GitHub Pages base path is `/Zmanim1/`.
+- **Old engines.** Supported floor is Chromium/WebView **73** (build target `chrome73`; `?.`/`??` are
+  lowered). Keep CSS working there: no flex `gap` (use sibling margins), no `inset`, and give every
+  `min()`/`clamp()` a plain fallback declaration first. `src/polyfills.ts` (first import) adds
+  `String.prototype.replaceAll` for hebcal. BigInt (temporal-polyfill) makes Chrome 67 a hard floor.
 
 ## Architecture (`src/`)
 | File | Role |
@@ -21,18 +25,21 @@ Offline-first PWA that runs 24/7 as a wall board on an old ~2 GB RAM landscape t
 | `time.ts` | Timezone-safe helpers (civil date in Asia/Jerusalem, formatting, countdowns); cached `Intl` formatters |
 | `zmanim.ts` | **Pure.** `computeDay()` → 13–14 zmanim; `getBoardState()` → next zman + rollover after Tzeit; `getSolarWindow()` for the arc; small bounded day cache |
 | `arc.ts` | **Pure.** Piecewise-linear arc progress (Netz 0 → Chatzot 0.5 → Shkiah 1; Shkiah 0 → Chatzot HaLayla 0.5 → Netz 1) and SVG point math |
-| `calendar.ts` | Hebrew date (switches at Shkiah, "ליל" prefix), parsha (Israel schedule), today's holiday |
+| `calendar.ts` | Hebrew date (switches at Shkiah, "ליל" prefix), parsha (Israel schedule), today's holiday (ranked; BeHaB / Yom Kippur Katan / minor customs hidden; two significant events joined with " · ") |
 | `settings.ts` | `localStorage` settings: theme, 12h/24h, candle offset 40/20, arc placement |
 | `weather.ts` | Open-Meteo fetch every 30 min when online, `AbortController` timeout, cache + stale display |
 | `wakelock.ts` | Screen Wake Lock with re-acquire on visibility; graceful no-op when unsupported |
 | `ui.ts` | Builds the DOM once, then pure "set if changed" renderers |
-| `main.ts` | Bootstrap + one self-aligning 1 s `setTimeout` loop; full refresh only on minute/zman boundaries |
+| `main.ts` | Bootstrap + one self-aligning 1 s `setTimeout` loop; full refresh only on minute/zman boundaries or when the clock jumps backwards |
+| `polyfills.ts` | Must stay the first import of `main.ts` |
 | `sw/sw-template.js` | Service worker template; `vite.config.ts` injects the precache list + content hash at build |
 
 Zmanim definitions (hebcal): Alot 16.1°, Misheyakir 11.5°, Netz/Shkiah sea-level, GRA = sunrise→sunset,
 MGA = 72 min fixed (`sofZmanShmaMGA`), Tzeit 8.5°. Display rounding is stringent: "earliest" zmanim round
 **up**, "latest" zmanim round **down**; countdowns/past-state use the same rounded instant.
-Candle lighting comes from hebcal's calendar (Friday + Erev Yom Tov; after-Tzeit cases are labelled).
+Alot is treated only as an "earliest" time (rounded up), also on minor fasts.
+Candle lighting comes from hebcal's calendar (Friday + Erev Yom Tov) = floor(Shkiah) − offset. "From Tzeit"
+cases use our exact Tzeit rounded up (hebcal's own event is rounded to the *nearest* minute) and sort after Tzeit.
 All times are computed for `Asia/Jerusalem` regardless of the device timezone.
 
 ## Runtime behaviour worth knowing
@@ -40,7 +47,12 @@ All times are computed for `Asia/Jerusalem` regardless of the device timezone.
   Used by tests and the browser verifier; never needed in production.
 - Service worker is cache-first for the app shell; a new deploy is picked up on the next navigation.
   `main.ts` reloads once a day at 03:00 Jerusalem time (only when SW-controlled, uptime > 6 h) as a
-  memory-hygiene safety net, which also applies pending updates.
+  memory-hygiene safety net, which also applies pending updates. It runs from `tick()`, outside
+  `refresh()`, so a render bug cannot block it. If the first SW install failed, registration is
+  retried on `online` and hourly. SW cache lookups use `ignoreVary` (Vary: Origin hosts).
+- The settings sheet closes itself after 60 s idle; the tap-to-enlarge card after 7 s.
+- An inline watchdog in `index.html` shows a "browser too old" notice if the module never starts.
+- Kiosk/bookmark URL must end with a slash (`…/Zmanim1/`); without it the page is outside the SW scope.
 - Settings live in `localStorage` key `zmanim-board:settings:v1`; weather cache in `zmanim-board:weather:v1`.
 - Playwright for `verify:browser` is not a dependency (use a global install / `npx playwright install chromium`).
 
@@ -48,12 +60,16 @@ All times are computed for `Asia/Jerusalem` regardless of the device timezone.
 ```bash
 npm ci
 npm run build            # tsc --noEmit + vite build — must be zero errors
-npm test                 # Vitest: zmanim (GRA+MGA, rollover) and arc math
+npm test                 # Vitest: zmanim (GRA+MGA, rollover, from-Tzeit edge), header calendar, arc math
 npm run preview &        # http://localhost:4173/Zmanim1/
 npm run verify:browser   # Playwright (global install): 800x480 + 1024x600 overflow, hero size,
-                         # overlay open + 7 s auto-dismiss, offline restart, zero console errors
+                         # overlay open + 7 s auto-dismiss, network drop + in-place reload,
+                         # offline restart (SW fetches blocked too), zero console errors
 ```
 
 ## Deploy
 `.github/workflows/deploy.yml` builds, tests and deploys `dist/` to GitHub Pages on push to `main`.
-One-time repo setting: **Settings → Pages → Source: GitHub Actions**.
+One-time repo settings, in this order: **Settings → General → Default branch: `main`** (the
+`github-pages` environment only allows the default branch to deploy), then
+**Settings → Pages → Source: GitHub Actions**. Set the manifest `id` (`/Zmanim1/`) before the first
+install on the tablet — changing it later orphans the installed app.

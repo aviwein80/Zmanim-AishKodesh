@@ -1,22 +1,39 @@
 /**
- * Registers the build-generated service worker (production only). When an updated worker takes
- * over a page that was already controlled, reload once so the new assets are used.
+ * Registers the build-generated service worker (production only).
+ * - When an updated worker takes over a page that was already controlled, reload once so the
+ *   new assets are used.
+ * - If the first install failed (e.g. flaky Wi-Fi dropped one precache request — `addAll` is
+ *   all-or-nothing), retry when the device comes back online and hourly until a worker controls
+ *   the page. One listener and one interval, both created once.
  */
+const RETRY_MS = 60 * 60_000;
+
 export function registerServiceWorker(): void {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+  const sw = navigator.serviceWorker;
   const base = import.meta.env.BASE_URL;
-  const hadController = navigator.serviceWorker.controller !== null;
+  let hadController = sw.controller !== null;
   let reloading = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || reloading) return;
+  sw.addEventListener('controllerchange', () => {
+    // The first claim of an uncontrolled page needs no reload; any later takeover does.
+    if (!hadController) {
+      hadController = true;
+      return;
+    }
+    if (reloading) return;
     reloading = true;
     location.reload();
   });
   const register = (): void => {
-    navigator.serviceWorker.register(`${base}sw.js`, { scope: base }).catch(() => {
-      /* e.g. private mode — the board still works, just not offline */
+    sw.register(`${base}sw.js`, { scope: base }).catch(() => {
+      /* e.g. private mode or offline — the board still works, just not offline */
     });
   };
+  const retryIfUncontrolled = (): void => {
+    if (!sw.controller) register();
+  };
+  window.addEventListener('online', retryIfUncontrolled);
+  setInterval(retryIfUncontrolled, RETRY_MS);
   if (document.readyState === 'complete') register();
   else window.addEventListener('load', register, { once: true });
 }

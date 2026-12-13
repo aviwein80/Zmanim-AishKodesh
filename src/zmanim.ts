@@ -145,6 +145,7 @@ export function computeDay(ymd: YMD, candleMins: number): DaySchedule {
   const netz = z.sunrise().getTime();
   const shkiah = z.sunset().getTime();
   const chatzot = z.chatzot().getTime();
+  const tzeit = z.tzeit().getTime();
 
   const list: Zman[] = [
     makeZman('alot', z.alotHaShachar().getTime()),
@@ -159,7 +160,7 @@ export function computeDay(ymd: YMD, candleMins: number): DaySchedule {
     makeZman('minchaKetana', z.minchaKetana().getTime()),
     makeZman('plag', z.plagHaMincha().getTime()),
     makeZman('shkiah', shkiah),
-    makeZman('tzeit', z.tzeit().getTime()),
+    makeZman('tzeit', tzeit),
   ];
 
   // Tie-break order for equal minutes; "from Tzeit" candle lighting always sorts after Tzeit.
@@ -169,7 +170,10 @@ export function computeDay(ymd: YMD, candleMins: number): DaySchedule {
   if (candles) {
     if (candles.afterTzeit) {
       candleOrder = ZMAN_DEFS.length;
-      list.push(makeZman('candles', candles.exact, { q: 'from Tzeit', round: 'up' }));
+      // hebcal rounds this event to the *nearest* minute, which can land up to 30 s before
+      // nightfall. It is computed as tzeit(8.5°) — the same Tzeit as ours — so use our exact
+      // value and round it up: never earlier than the Tzeit row.
+      list.push(makeZman('candles', Math.max(candles.exact, tzeit), { q: 'from Tzeit', round: 'up' }));
     } else {
       list.push(makeZman('candles', candles.exact, { q: `${candleMins} min` }));
     }

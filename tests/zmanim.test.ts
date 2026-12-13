@@ -117,6 +117,22 @@ describe('candle lighting', () => {
     expect(candles.time).toBeGreaterThanOrEqual(byId(rh1, 'tzeit').time);
     expect(rh1.zmanim[rh1.zmanim.length - 1].id).toBe('candles');
   });
+
+  // hebcal rounds "from Tzeit" lighting to the nearest minute; when Tzeit falls at :00–:29 s
+  // that would show it a minute *before* Tzeit. These are every such day found 2026–2036.
+  it.each(['2027-10-02', '2029-05-19', '2030-09-28', '2032-05-15', '2033-09-24', '2036-09-22'])(
+    'never shows "from Tzeit" lighting before Tzeit (%s)',
+    (iso) => {
+      const [y, m, d] = iso.split('-').map(Number);
+      const day = computeDay({ y, m, d }, 40);
+      const candles = byId(day, 'candles');
+      const tz = byId(day, 'tzeit');
+      expect(candles.q).toBe('from Tzeit');
+      expect(candles.exact).toBeGreaterThanOrEqual(tz.exact);
+      expect(candles.time).toBe(tz.time);
+      expect(day.zmanim[day.zmanim.length - 1].id).toBe('candles');
+    },
+  );
 });
 
 describe('next-zman rollover', () => {

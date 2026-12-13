@@ -69,13 +69,18 @@ export class WeatherService {
   start(): void {
     this.onUpdate(this.data);
     window.addEventListener('online', this.handleOnline);
-    const age = this.data ? Date.now() - this.data.at : Infinity;
-    this.schedule(age >= WEATHER_REFRESH_MS ? 0 : WEATHER_REFRESH_MS - age);
+    this.schedule(this.isDue() ? 0 : WEATHER_REFRESH_MS - (Date.now() - this.data!.at));
+  }
+
+  /** Due when missing, old, or stamped in the future (saved while the clock was fast). */
+  private isDue(): boolean {
+    if (!this.data) return true;
+    const age = Date.now() - this.data.at;
+    return age < 0 || age >= WEATHER_REFRESH_MS;
   }
 
   private readonly handleOnline = (): void => {
-    const age = this.data ? Date.now() - this.data.at : Infinity;
-    if (age >= WEATHER_REFRESH_MS && !this.inFlight) this.schedule(0);
+    if (this.isDue() && !this.inFlight) this.schedule(0);
   };
 
   private schedule(delay: number): void {

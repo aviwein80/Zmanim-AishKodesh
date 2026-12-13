@@ -1,7 +1,8 @@
+import './polyfills'; // must stay first: patches built-ins before @hebcal/core runs
 import './style.css';
 import { arcProgress } from './arc';
-import { getHeaderInfo } from './calendar';
-import { DAILY_RELOAD_HOUR, DAILY_RELOAD_MIN_UPTIME_MS, LOCATION_NAME, OVERLAY_MS } from './config';
+import { EMPTY_HEADER, getHeaderInfo, type HeaderInfo } from './calendar';
+import { DAILY_RELOAD_HOUR, DAILY_RELOAD_MIN_UPTIME_MS, LOCATION_NAME, OVERLAY_MS, SETTINGS_IDLE_MS } from './config';
 import { loadSettings, saveSettings, withSetting, type Settings } from './settings';
 import { registerServiceWorker } from './sw-register';
 import { zonedParts } from './time';
@@ -9,6 +10,10 @@ import { BoardUI } from './ui';
 import { WakeLockKeeper } from './wakelock';
 import { WeatherService } from './weather';
 import { DayCache, getBoardState, getSolarWindow, type BoardState } from './zmanim';
+
+// Tells the inline "browser too old" watchdog in index.html that the module ran.
+(window as { __zbBoot?: boolean }).__zbBoot = true;
+document.querySelector('.too-old')?.remove(); // in case the watchdog fired on a very slow start
 
 // ---------------------------------------------------------------------------
 // Clock. `?at=<ISO date>` simulates another moment (testing only); time keeps running from it.
@@ -31,9 +36,11 @@ const weather = new WeatherService((w) => ui.renderWeather(w, Date.now()));
 
 let state: BoardState | null = null;
 let nextRefreshAt = 0;
+let lastTickAt = 0;
 let headerKey = '';
 let tickTimer: ReturnType<typeof setTimeout> | undefined;
 let overlayTimer: ReturnType<typeof setTimeout> | undefined;
+let settingsTimer: ReturnType<typeof setTimeout> | undefined;
 
 // ---------------------------------------------------------------------------
 // Rendering
@@ -53,7 +60,15 @@ function refresh(now: number): void {
   const key = `${s.today.key}|${afterShkiah}`;
   if (key !== headerKey) {
     headerKey = key;
-    ui.renderHeader(getHeaderInfo(s.today.ymd, afterShkiah), now);
+    // Fail soft: a hebcal render error must not blank the clock, list and hero below.
+    let info: HeaderInfo;
+    try {
+      info = getHeaderInfo(s.today.ymd, afterShkiah);
+    } catch (err) {
+      console.error(err);
+      info = EMPTY_HEADER;
+    }
+    ui.renderHeader(info, now);
   }
   ui.renderClock(now, fmt);
   ui.renderList(s, now, fmt);
@@ -67,8 +82,6 @@ function refresh(now: number): void {
   // whichever comes first.
   const nextMinute = now - (now % 60_000) + 60_000;
   nextRefreshAt = Math.min(nextMinute, s.next.time, win.end);
-
-  maybeDailyReload(now);
 }
 
 /**
@@ -84,16 +97,27 @@ function maybeDailyReload(now: number): void {
 }
 
 /** One self-aligning timer: wakes just after each wall-clock second. */
+
 function tick(): void {
   tickTimer = undefined;
+  const now = clock();
   try {
-    const now = clock();
-    if (!state || now >= nextRefreshAt) refresh(now);
-    ui.renderCountdown(state!, now);
+    // `now < lastTickAt`: the device clock was set back (NTP/NITZ correction). nextRefreshAt
+    // was computed from the old clock, so refresh now instead of freezing until it is reached.
+    if (!state || now >= nextRefreshAt || now < lastTickAt) refresh(now);
+    if (state) ui.renderCountdown(state, now);
   } catch (err) {
     console.error(err);
     nextRefreshAt = 0; // force a clean full refresh next second
   } finally {
+    lastTickAt = now;
+    // Outside refresh() so that a render error repeating every second cannot block the
+    // daily reload that would pick up a fixed deploy.
+    try {
+      maybeDailyReload(now);
+    } catch {
+      /* ignore */
+    }
     scheduleTick();
   }
 }
@@ -155,13 +179,22 @@ function applySettings(next: Settings): void {
   forceRefresh();
 }
 
+/** The sheet covers the hero, so on an unattended board it closes itself when left idle. */
+function armSettingsTimer(): void {
+  clearTimeout(settingsTimer);
+  settingsTimer = setTimeout(closeSettings, SETTINGS_IDLE_MS);
+}
+
 function openSettings(): void {
   closeOverlay();
   ui.renderSettings(settings, settingsStatus());
   ui.settingsPanel.hidden = false;
+  armSettingsTimer();
 }
 
 function closeSettings(): void {
+  clearTimeout(settingsTimer);
+  settingsTimer = undefined;
   ui.settingsPanel.hidden = true;
 }
 
@@ -181,6 +214,7 @@ ui.settingsPanel.addEventListener('click', (e) => {
     closeSettings();
     return;
   }
+  armSettingsTimer();
   const btn = target.closest<HTMLButtonElement>('.seg button');
   const seg = btn?.closest<HTMLElement>('.seg');
   if (!btn || !seg?.dataset.setting || !btn.dataset.value) return;

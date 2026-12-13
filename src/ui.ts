@@ -160,6 +160,7 @@ export class BoardUI {
       if (!present.has(id)) row.li.hidden = true;
     }
     this.list.classList.toggle('is-tomorrow', state.isTomorrow);
+    setAttr(this.list, 'aria-label', state.isTomorrow ? "Tomorrow's zmanim" : "Today's zmanim");
     this.list.dataset.count = String(zmanim.length);
   }
 
@@ -210,8 +211,10 @@ export class BoardUI {
     const look = describeWeather(w.code, w.isDay);
     setAttr(this.wxUse, 'href', `#wx-${look.icon}`);
     setText(this.wxTemp, `${Math.round(w.temp)}°`);
-    const stale = now - w.at > WEATHER_STALE_MS;
-    setText(this.wxDesc, stale ? `${Math.max(1, Math.round((now - w.at) / 3_600_000))}h ago` : look.label);
+    // A future timestamp means the clock was corrected after saving: treat as stale, not fresh.
+    const age = now - w.at;
+    const stale = age < 0 || age > WEATHER_STALE_MS;
+    setText(this.wxDesc, stale ? (age < 0 ? 'Cached' : `${Math.max(1, Math.round(age / 3_600_000))}h ago`) : look.label);
     this.wx.classList.toggle('is-stale', stale);
   }
 

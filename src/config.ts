@@ -8,6 +8,8 @@ export const IN_ISRAEL = true;
 
 /** How long the tap-to-enlarge card stays up. */
 export const OVERLAY_MS = 7_000;
+/** The settings sheet closes itself after this long without a tap (it covers the hero). */
+export const SETTINGS_IDLE_MS = 60_000;
 /** Weather refresh cadence while online. */
 export const WEATHER_REFRESH_MS = 30 * 60_000;
 /** Cached weather older than this is shown dimmed as "stale". */

@@ -4,6 +4,7 @@
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Hebrew', 'Helvetica Neue', Arial,
     sans-serif;
   /* Everything is sized in rem; rem follows the viewport so 800×480 and 1024×600 both fit. */
+  font-size: 2.9vh; /* fallback for engines without min()/clamp() */
   font-size: clamp(11px, min(2.9vh, 1.75vw), 26px);
 }
 
@@ -16,13 +17,13 @@
   --ink: #2a1f15;
   --muted: #7a6754;
   --line: #e4d6bf;
-  --accent: #b4540a;
+  --accent: #9a4300;
   --accent-ink: #ffffff;
-  --next-bg: #b4540a;
+  --next-bg: #9a4300;
   --next-ink: #ffffff;
-  --sun: #f0a21e;
+  --sun: #d98a00;
   --moon: #a9b6c9;
-  --arc: #cdb894;
+  --arc: #b39a70;
   --card-bg: #ffffff;
   --card-ink: #000000;
   --card-accent: #9a4300;
@@ -36,7 +37,7 @@
   --panel: #10161e;
   --hero-bg: #0f151d;
   --ink: #c3ccd6;
-  --muted: #66727f;
+  --muted: #808c99;
   --line: #1e2731;
   --accent: #d2ad66;
   --accent-ink: #11161d;
@@ -44,7 +45,7 @@
   --next-ink: #f0d79c;
   --sun: #e2aa45;
   --moon: #d9e1ea;
-  --arc: #2a3644;
+  --arc: #3a4a5c;
   --card-bg: #000000;
   --card-ink: #ffffff;
   --card-accent: #ffd27a;
@@ -93,7 +94,6 @@ body {
 .hdr {
   display: flex;
   align-items: center;
-  gap: 1rem;
   height: 3.3rem;
   padding: 0 0.7rem 0 0.9rem;
   border-bottom: 1px solid var(--line);
@@ -158,7 +158,6 @@ body {
 .hdr-wx {
   flex-direction: row;
   align-items: center;
-  gap: 0.4rem;
 }
 
 .hdr-wx.is-stale {
@@ -179,15 +178,15 @@ body {
 
 .hdr-gear {
   flex: none;
-  width: 2.2rem;
-  height: 2.2rem;
-  padding: 0.35rem;
-  margin-left: auto;
+  width: 2.9rem;
+  height: 2.9rem;
+  padding: 0.7rem; /* 1.5rem icon, larger touch target */
+  margin-right: -0.35rem;
   border: 0;
   border-radius: 50%;
   background: transparent;
   color: var(--muted);
-  opacity: 0.6;
+  opacity: 0.85;
   cursor: pointer;
 }
 
@@ -197,6 +196,15 @@ body {
   fill: none;
   stroke: currentColor;
   stroke-width: 1.6;
+}
+
+/* Flex spacing via sibling margins (flex `gap` needs Chrome 84+). */
+.hdr > * + * {
+  margin-left: 1rem;
+}
+
+.hdr-wx > * + * {
+  margin-left: 0.4rem;
 }
 
 /* ---------------------------------------------------------------- main grid */
@@ -229,7 +237,6 @@ body {
 .hero-eyebrow {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
   font-size: 0.85rem;
   font-weight: 700;
   letter-spacing: 0.14em;
@@ -268,6 +275,7 @@ body {
 }
 
 .hero-time {
+  font-size: 13vw;
   font-size: min(7.6rem, 13vw);
   font-weight: 700;
   line-height: 1;
@@ -288,7 +296,6 @@ body {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 0.6rem;
   min-height: 2.6rem;
 }
 
@@ -392,8 +399,14 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.hero-eyebrow > * + *,
+.hero-foot > * + * {
+  margin-left: 0.6rem;
+}
+
 /* ---------------------------------------------------------------- zmanim list */
 .list {
+  position: relative;
   display: grid;
   grid-auto-rows: minmax(0, 1fr);
   min-height: 0;
@@ -406,11 +419,29 @@ body {
   border-radius: 0.9rem;
 }
 
+.list.is-tomorrow {
+  border-color: var(--accent);
+}
+
+.list.is-tomorrow::before {
+  content: 'Tomorrow';
+  position: absolute;
+  top: -0.55em;
+  right: 1rem;
+  padding: 0 0.4rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  line-height: 1.1;
+  background: var(--bg);
+  color: var(--accent);
+}
+
 .row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
   min-height: 0;
   min-width: 0;
   padding: 0 0.65rem;
@@ -419,12 +450,19 @@ body {
   outline: none;
 }
 
+.row > * + * {
+  margin-left: 0.5rem;
+}
+
 .row-name {
   display: flex;
   align-items: baseline;
-  gap: 0.4rem;
   min-width: 0;
   white-space: nowrap;
+}
+
+.row-name > * + * {
+  margin-left: 0.4rem;
 }
 
 .row-en {
@@ -433,7 +471,7 @@ body {
 }
 
 .row-q {
-  font-size: 0.74rem;
+  font-size: 0.9rem;
   font-weight: 650;
   color: var(--muted);
 }
@@ -453,18 +491,18 @@ body {
 }
 
 .row.is-past {
-  opacity: 0.4;
+  opacity: 0.55;
 }
 
 .row.is-next {
   background: var(--next-bg);
   color: var(--next-ink);
+  box-shadow: inset 4px 0 0 var(--accent);
 }
 
 .row.is-next .row-q,
 .row.is-next .t-suf {
   color: inherit;
-  opacity: 0.85;
 }
 
 .row:focus-visible,
@@ -475,7 +513,10 @@ body {
 /* ---------------------------------------------------------------- tap-to-enlarge overlay */
 .overlay {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 20;
   display: flex;
   align-items: center;
@@ -485,7 +526,8 @@ body {
 }
 
 .card {
-  width: min(88vw, 54rem);
+  width: 88vw;
+  max-width: 54rem;
   max-height: 94vh;
   padding: 1rem 1.6rem 0.9rem;
   border: 3px solid var(--card-accent);
@@ -524,6 +566,7 @@ body {
 }
 
 .ov-time {
+  font-size: 9rem;
   font-size: min(9rem, 17vw);
   font-weight: 800;
   line-height: 1.05;
@@ -564,7 +607,10 @@ body {
 /* ---------------------------------------------------------------- settings */
 .settings {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 30;
   display: flex;
   align-items: center;
@@ -573,7 +619,8 @@ body {
 }
 
 .sheet {
-  width: min(92vw, 40rem);
+  width: 92vw;
+  max-width: 40rem;
   max-height: 96vh;
   padding: 0.9rem 1.2rem 1rem;
   border: 1px solid var(--line);
@@ -591,11 +638,14 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
   padding: 0.4rem 0;
   border-top: 1px solid var(--line);
   font-size: 1rem;
   font-weight: 600;
+}
+
+.set-row > * + * {
+  margin-left: 1rem;
 }
 
 .seg {
@@ -646,4 +696,20 @@ body {
   font-size: 1rem;
   font-weight: 700;
   cursor: pointer;
+}
+
+/* Shown only by the inline watchdog in index.html when the app could not start. */
+.too-old {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 40;
+  margin: 0;
+  padding: 1rem;
+  background: #b00020;
+  color: #ffffff;
+  font-size: 1.2rem;
+  font-weight: 700;
+  text-align: center;
 }
