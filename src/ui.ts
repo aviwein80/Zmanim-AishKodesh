@@ -45,6 +45,30 @@ interface RowRefs {
   li: HTMLLIElement;
   q: HTMLElement;
   time: TimeEl;
+  /** Secondary opinion ("72 min 8:26"), hidden on rows without one */
+  alt: HTMLElement;
+  altQ: HTMLElement;
+  altTime: HTMLElement;
+}
+
+interface AltRefs {
+  box: HTMLElement;
+  label: HTMLElement;
+  time: TimeEl;
+}
+
+function altRefs(id: string): AltRefs {
+  const box = $(id);
+  return { box, label: box.querySelector('.alt-l')!, time: timeEl(box) };
+}
+
+/** Show (or hide) the secondary opinion line of the hero / overlay. */
+function setAlt(a: AltRefs, z: Zman, fmt: TimeFormat): void {
+  const alt = z.alt;
+  a.box.hidden = alt === null;
+  if (!alt) return;
+  setText(a.label, alt.label);
+  setTime(a.time, alt.time, fmt);
 }
 
 /**
@@ -78,6 +102,7 @@ export class BoardUI {
   private readonly heroHe = $('hero-he');
   private readonly heroTime = timeEl($('hero-time'));
   private readonly heroCd = $('hero-cd');
+  private readonly heroAlt = altRefs('hero-alt');
 
   private readonly arcSvg = $('arc');
   private readonly arcBody = $('arc-body');
@@ -92,6 +117,7 @@ export class BoardUI {
   private readonly ovRelLabel = $('ov-rel-label');
   private readonly ovRel = $('ov-rel');
   private readonly ovDay = $('ov-day');
+  private readonly ovAlt = altRefs('ov-alt');
 
   private readonly settingsStatus = $('settings-status');
 
@@ -109,11 +135,19 @@ export class BoardUI {
       li.setAttribute('role', 'button');
       li.innerHTML =
         '<span class="row-name"><span class="row-en"></span><span class="row-q"></span></span>' +
-        '<span class="row-time"><span class="t-main"></span><span class="t-suf"></span></span>';
+        '<span class="row-time"><span class="row-alt" hidden><span class="alt-q"></span> <span class="alt-t"></span></span>' +
+        '<span class="t-main"></span><span class="t-suf"></span></span>';
       li.querySelector('.row-en')!.textContent = def.en;
       const q = li.querySelector<HTMLElement>('.row-q')!;
       q.textContent = def.q;
-      this.rows.set(def.id, { li, q, time: timeEl(li.querySelector<HTMLElement>('.row-time')!) });
+      this.rows.set(def.id, {
+        li,
+        q,
+        time: timeEl(li.querySelector<HTMLElement>('.row-time')!),
+        alt: li.querySelector<HTMLElement>('.row-alt')!,
+        altQ: li.querySelector<HTMLElement>('.alt-q')!,
+        altTime: li.querySelector<HTMLElement>('.alt-t')!,
+      });
       frag.appendChild(li);
     }
     this.list.appendChild(frag);
@@ -153,6 +187,13 @@ export class BoardUI {
       if (row.li.style.order !== order) row.li.style.order = order;
       setText(row.q, z.q);
       setTime(row.time, z.time, fmt);
+      row.alt.hidden = z.alt === null;
+      if (z.alt) {
+        // Compact: no AM/PM here (always the same half of the day as the main time).
+        setText(row.altQ, z.alt.q);
+        setText(row.altTime, formatTime(z.alt.time, fmt).main);
+      }
+      // Next / past / sort follow the main time only.
       row.li.classList.toggle('is-past', z.time <= now);
       row.li.classList.toggle('is-next', i === state.nextIndex);
     }
@@ -171,6 +212,7 @@ export class BoardUI {
     setText(this.heroQ, z.q);
     setText(this.heroHe, z.he);
     setTime(this.heroTime, z.time, fmt);
+    setAlt(this.heroAlt, z, fmt);
   }
 
   renderCountdown(state: BoardState, now: number): void {
@@ -224,6 +266,7 @@ export class BoardUI {
     setText(this.ovQ, z.q);
     setText(this.ovHe, z.he);
     setTime(this.ovTime, z.time, fmt);
+    setAlt(this.ovAlt, z, fmt);
     setText(this.ovDay, isTomorrow ? 'Tomorrow' : 'Today');
     this.renderOverlayRel(z, now);
     this.overlay.hidden = false;

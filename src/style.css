@@ -292,6 +292,23 @@ body {
   color: var(--muted);
 }
 
+/* Secondary opinion under the big time (MGA 72 min). */
+.hero-alt {
+  margin-top: 0.2rem;
+  font-size: 1.15rem;
+  font-weight: 650;
+  line-height: 1.15;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hero-alt .t-suf,
+.ov-alt .t-suf {
+  margin-left: 0.25em;
+  font-size: 0.75em;
+}
+
 .hero-foot {
   display: flex;
   align-items: flex-end;
@@ -483,6 +500,28 @@ body {
   white-space: nowrap;
 }
 
+.row-alt {
+  /* Secondary opinion, stacked as a small tag ("72 min" over "8:26") so the row never gets
+     tight at 800x480; this shrinks before the main time ever would. */
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 0.45rem;
+  font-size: 0.74rem;
+  font-weight: 650;
+  line-height: 1.04;
+  text-align: right;
+  color: var(--muted);
+}
+
+.row-alt > span {
+  display: block;
+}
+
+.row.is-next .row-alt {
+  color: inherit;
+  opacity: 0.85;
+}
+
 .row-time .t-suf {
   font-size: 0.58em;
   margin-left: 0.2em;
@@ -579,6 +618,15 @@ body {
   font-size: 0.3em;
   margin-left: 0.15em;
   letter-spacing: 0;
+}
+
+.ov-alt {
+  margin-bottom: 0.3rem;
+  font-size: 1.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  opacity: 0.8;
 }
 
 .ov-rel {

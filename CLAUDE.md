@@ -23,7 +23,7 @@ Offline-first PWA that runs 24/7 as a wall board on an old ~2 GB RAM landscape t
 |---|---|
 | `config.ts` | Location (Bet Shemesh 31.7470, 34.9881, `Asia/Jerusalem`, `il: true`) and constants |
 | `time.ts` | Timezone-safe helpers (civil date in Asia/Jerusalem, formatting, countdowns); cached `Intl` formatters |
-| `zmanim.ts` | **Pure.** `computeDay()` → 13–14 zmanim; `getBoardState()` → next zman + rollover after Tzeit; `getSolarWindow()` for the arc; small bounded day cache |
+| `zmanim.ts` | **Pure.** `computeDay()` → 13–14 zmanim (MGA rows carry a 72-min `alt`); `getBoardState()` → next zman + rollover after Tzeit; `getSolarWindow()` for the arc; small bounded day cache |
 | `arc.ts` | **Pure.** Piecewise-linear arc progress (Netz 0 → Chatzot 0.5 → Shkiah 1; Shkiah 0 → Chatzot HaLayla 0.5 → Netz 1) and SVG point math |
 | `calendar.ts` | Hebrew date (switches at Shkiah, "ליל" prefix), parsha (Israel schedule), today's holiday (ranked; BeHaB / Yom Kippur Katan / minor customs hidden; two significant events joined with " · ") |
 | `settings.ts` | `localStorage` settings: theme, 12h/24h, candle offset 40/20, arc placement |
@@ -34,10 +34,15 @@ Offline-first PWA that runs 24/7 as a wall board on an old ~2 GB RAM landscape t
 | `polyfills.ts` | Must stay the first import of `main.ts` |
 | `sw/sw-template.js` | Service worker template; `vite.config.ts` injects the precache list + content hash at build |
 
-Zmanim definitions (hebcal): Alot 16.1°, Misheyakir 11.5°, Netz/Shkiah sea-level, GRA = sunrise→sunset,
-MGA = 72 min fixed (`sofZmanShmaMGA`), Tzeit 8.5°. Display rounding is stringent: "earliest" zmanim round
-**up**, "latest" zmanim round **down**; countdowns/past-state use the same rounded instant.
-Alot is treated only as an "earliest" time (rounded up), also on minor fasts.
+Zmanim definitions (hebcal) follow **MyZmanim (Beit Shemesh)**: Alot 16.1° (`alotHaShachar`), Misheyakir 11.5°,
+Netz/Shkiah sea-level, GRA = sunrise→sunset, Tzeit 8.5°. MGA Shema/Tefillah show two opinions in one row:
+main = **MGA 16.1°** (`sofZmanShmaMGA16Point1` / `sofZmanTfillaMGA16Point1`), secondary = **72 min** fixed
+(`sofZmanShmaMGA` / `sofZmanTfillaMGA`), carried as `Zman.alt`. The secondary is display-only (row tag, hero and
+overlay line); next zman, countdown, past dimming and sort use the main time only. Mincha Gedola = the **later** of
+Chatzot + 30 min and hebcal `minchaGedola()` (half a seasonal hour) — MyZmanim "Lechumra"; in winter it is always
+Chatzot + 30. Display rounding, as MyZmanim: Misheyakir, Netz, Mincha Gedola, Mincha Ketana, Plag and Tzeit round
+**up**; everything else (Alot, both MGA opinions, GRA, Chatzot, Shkiah, candles) rounds **down**. Countdowns/past-state
+use the same rounded instant. Alot rounds down every day, including minor fasts.
 Candle lighting comes from hebcal's calendar (Friday + Erev Yom Tov) = floor(Shkiah) − offset. "From Tzeit"
 cases use our exact Tzeit rounded up (hebcal's own event is rounded to the *nearest* minute) and sort after Tzeit.
 All times are computed for `Asia/Jerusalem` regardless of the device timezone.

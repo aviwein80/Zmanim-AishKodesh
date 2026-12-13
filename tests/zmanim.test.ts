@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { formatTimeString, type YMD } from '../src/time';
-import { DayCache, computeDay, getBoardState, type DaySchedule, type ZmanId } from '../src/zmanim';
+import { Zmanim } from '@hebcal/core';
+import { formatTimeString, ymdToHebcalDate, type YMD } from '../src/time';
+import { BOARD_LOCATION, DayCache, computeDay, getBoardState, type DaySchedule, type ZmanId } from '../src/zmanim';
 
 const MIN = 60_000;
 const at = (iso: string): number => Date.parse(iso);
@@ -41,7 +42,7 @@ describe('Bet Shemesh zmanim', () => {
   it('MGA is earlier than GRA for both Kriat Shema and Tefillah', () => {
     expect(byId(day, 'shmaMGA').time).toBeLessThan(byId(day, 'shmaGRA').time);
     expect(byId(day, 'tfillaMGA').time).toBeLessThan(byId(day, 'tfillaGRA').time);
-    // GRA = sunrise + 3 / 4 seasonal hours; MGA = (sunrise-72) + 3 / 4 hours of the 72-min day
+    // GRA = sunrise + 3 / 4 seasonal hours; MGA = Alot (16.1°) + 3 / 4 hours of the 16.1° day
     expect(byId(day, 'shmaGRA').exact).toBeLessThan(byId(day, 'tfillaGRA').exact);
     expect(byId(day, 'shmaMGA').exact).toBeLessThan(byId(day, 'tfillaMGA').exact);
   });
@@ -55,16 +56,77 @@ describe('Bet Shemesh zmanim', () => {
 
   it('rounds "earliest" zmanim up and deadlines down, to whole minutes', () => {
     for (const z of day.zmanim) expect(z.time % MIN).toBe(0);
-    for (const id of ['alot', 'misheyakir', 'netz', 'minchaGedola', 'minchaKetana', 'plag', 'tzeit'] as const) {
+    for (const id of ['misheyakir', 'netz', 'minchaGedola', 'minchaKetana', 'plag', 'tzeit'] as const) {
       const z = byId(day, id);
       expect(z.time).toBeGreaterThanOrEqual(z.exact);
       expect(z.time - z.exact).toBeLessThan(MIN);
     }
-    for (const id of ['shmaMGA', 'shmaGRA', 'tfillaMGA', 'tfillaGRA', 'chatzot', 'shkiah'] as const) {
+    for (const id of ['alot', 'shmaMGA', 'shmaGRA', 'tfillaMGA', 'tfillaGRA', 'chatzot', 'shkiah'] as const) {
       const z = byId(day, id);
       expect(z.time).toBeLessThanOrEqual(z.exact);
       expect(z.exact - z.time).toBeLessThan(MIN);
     }
+    // The secondary MGA 72-min opinion is a deadline too.
+    for (const id of ['shmaMGA', 'tfillaMGA'] as const) {
+      const alt = byId(day, id).alt!;
+      expect(alt.time % MIN).toBe(0);
+      expect(alt.time).toBeLessThanOrEqual(alt.exact);
+      expect(alt.exact - alt.time).toBeLessThan(MIN);
+    }
+  });
+
+  it('matches MyZmanim Beit Shemesh on Dec 13, 2026', () => {
+    expect(hhmm(byId(day, 'alot').time)).toBe('05:13');
+    const shma = byId(day, 'shmaMGA');
+    const tfilla = byId(day, 'tfillaMGA');
+    expect(shma.q).toBe('MGA 16.1°');
+    expect(hhmm(shma.time)).toBe('08:23');
+    expect(shma.alt?.q).toBe('72 min');
+    expect(shma.alt?.label).toBe('MGA 72 min');
+    expect(hhmm(shma.alt!.time)).toBe('08:26');
+    expect(hhmm(tfilla.time)).toBe('09:27');
+    expect(hhmm(tfilla.alt!.time)).toBe('09:29');
+    expect(hhmm(byId(day, 'minchaGedola').time)).toBe('12:05');
+    // Only the MGA rows carry a secondary opinion.
+    expect(day.zmanim.filter((z) => z.alt).map((z) => z.id)).toEqual(['shmaMGA', 'tfillaMGA']);
+  });
+
+  it('rounds Alot down on Asara B\'Tevet (Dec 20, 2026: ~05:17:24 → 05:17)', () => {
+    const fast = computeDay({ y: 2026, m: 12, d: 20 }, 40);
+    const alot = byId(fast, 'alot');
+    expect(hhmm(alot.exact)).toBe('05:17');
+    expect(alot.exact % MIN).toBeGreaterThanOrEqual(20_000);
+    expect(hhmm(alot.time)).toBe('05:17');
+  });
+
+  it('Mincha Gedola is exactly Chatzot + 30 min in December', () => {
+    for (let d = 1; d <= 31; d++) {
+      const dec = computeDay({ y: 2026, m: 12, d }, 40);
+      expect(byId(dec, 'minchaGedola').exact).toBe(dec.chatzot + 30 * MIN);
+    }
+  });
+
+  it('Mincha Gedola is the later of Chatzot + 30 min and half a seasonal hour (summer: 2026-06-21)', () => {
+    const ymd: YMD = { y: 2026, m: 6, d: 21 };
+    const summer = computeDay(ymd, 40);
+    const z = new Zmanim(BOARD_LOCATION, ymdToHebcalDate(ymd), false);
+    const halfShaah = z.minchaGedola().getTime();
+    const fixed = summer.chatzot + 30 * MIN;
+    expect(halfShaah).toBeGreaterThan(fixed); // long summer hours: the seasonal half hour wins
+    const mg = byId(summer, 'minchaGedola');
+    expect(mg.exact).toBe(Math.max(halfShaah, fixed));
+    expect(mg.time).toBe(Math.ceil(mg.exact / MIN) * MIN);
+  });
+
+  it('next zman, countdown and past state follow the main MGA 16.1° time, not 72 min', () => {
+    const cache = new DayCache(40);
+    const shma = byId(day, 'shmaMGA');
+    // Between the 16.1° deadline and the later 72-min one, Shema MGA is already past.
+    const s = getBoardState(shma.time, cache);
+    expect(s.next.id).not.toBe('shmaMGA');
+    const before = getBoardState(shma.time - MIN, cache);
+    expect(before.next.id).toBe('shmaMGA');
+    expect(before.next.time).toBe(shma.time);
   });
 
   it('is independent of the device timezone', () => {

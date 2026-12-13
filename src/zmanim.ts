@@ -32,6 +32,16 @@ export interface ZmanDef {
   round: Rounding;
 }
 
+/** A second opinion shown alongside the main time (display only; never drives next/past/sort). */
+export interface ZmanAlt {
+  /** Short label for the list row, e.g. "72 min" */
+  q: string;
+  /** Full label for the hero / overlay, e.g. "MGA 72 min" */
+  label: string;
+  exact: number;
+  time: number;
+}
+
 export interface Zman {
   id: ZmanId;
   en: string;
@@ -41,6 +51,8 @@ export interface Zman {
   exact: number;
   /** Displayed / effective instant: `exact` rounded to the minute per `round` */
   time: number;
+  /** Secondary opinion (MGA 72 min on the MGA rows), else null */
+  alt: ZmanAlt | null;
 }
 
 export interface DaySchedule {
@@ -56,12 +68,12 @@ export interface DaySchedule {
 
 /** Display order / definitions. Chronological sort is still applied per day. */
 export const ZMAN_DEFS: readonly ZmanDef[] = [
-  { id: 'alot', en: 'Alot HaShachar', q: '', he: 'עלות השחר', round: 'up' },
+  { id: 'alot', en: 'Alot HaShachar', q: '', he: 'עלות השחר', round: 'down' },
   { id: 'misheyakir', en: 'Misheyakir', q: 'Tallit & Tefillin', he: 'משיכיר', round: 'up' },
   { id: 'netz', en: 'Netz HaChama', q: 'Sunrise', he: 'הנץ החמה', round: 'up' },
-  { id: 'shmaMGA', en: 'Sof Zman Kriat Shema', q: 'MGA', he: 'סוף זמן ק״ש מג״א', round: 'down' },
+  { id: 'shmaMGA', en: 'Sof Zman Kriat Shema', q: 'MGA 16.1°', he: 'סוף זמן ק״ש מג״א', round: 'down' },
   { id: 'shmaGRA', en: 'Sof Zman Kriat Shema', q: 'GRA', he: 'סוף זמן ק״ש גר״א', round: 'down' },
-  { id: 'tfillaMGA', en: 'Sof Zman Tefillah', q: 'MGA', he: 'סוף זמן תפילה מג״א', round: 'down' },
+  { id: 'tfillaMGA', en: 'Sof Zman Tefillah', q: 'MGA 16.1°', he: 'סוף זמן תפילה מג״א', round: 'down' },
   { id: 'tfillaGRA', en: 'Sof Zman Tefillah', q: 'GRA', he: 'סוף זמן תפילה גר״א', round: 'down' },
   { id: 'chatzot', en: 'Chatzot', q: 'Midday', he: 'חצות היום', round: 'down' },
   { id: 'minchaGedola', en: 'Mincha Gedola', q: '', he: 'מנחה גדולה', round: 'up' },
@@ -106,8 +118,18 @@ function makeZman(id: ZmanId, exact: number, overrides?: Partial<Pick<Zman, 'q'>
     he: def.he,
     exact,
     time: roundToMinute(exact, round),
+    alt: null,
   };
 }
+
+/** MGA row: main = 16.1° (as MyZmanim), secondary = fixed 72 minutes. Both are deadlines (round down). */
+function makeMGA(id: 'shmaMGA' | 'tfillaMGA', exact161: number, exact72: number): Zman {
+  const zm = makeZman(id, exact161);
+  zm.alt = { q: '72 min', label: 'MGA 72 min', exact: exact72, time: roundToMinute(exact72, 'down') };
+  return zm;
+}
+
+const HALF_HOUR = 30 * MINUTE;
 
 interface CandleInfo {
   exact: number;
@@ -151,12 +173,13 @@ export function computeDay(ymd: YMD, candleMins: number): DaySchedule {
     makeZman('alot', z.alotHaShachar().getTime()),
     makeZman('misheyakir', z.misheyakir().getTime()),
     makeZman('netz', netz),
-    makeZman('shmaMGA', z.sofZmanShmaMGA().getTime()),
+    makeMGA('shmaMGA', z.sofZmanShmaMGA16Point1().getTime(), z.sofZmanShmaMGA().getTime()),
     makeZman('shmaGRA', z.sofZmanShma().getTime()),
-    makeZman('tfillaMGA', z.sofZmanTfillaMGA().getTime()),
+    makeMGA('tfillaMGA', z.sofZmanTfillaMGA16Point1().getTime(), z.sofZmanTfillaMGA().getTime()),
     makeZman('tfillaGRA', z.sofZmanTfilla().getTime()),
     makeZman('chatzot', chatzot),
-    makeZman('minchaGedola', z.minchaGedola().getTime()),
+    // MyZmanim "Lechumra": the later of Chatzot + 30 min and half a seasonal hour after Chatzot.
+    makeZman('minchaGedola', Math.max(chatzot + HALF_HOUR, z.minchaGedola().getTime())),
     makeZman('minchaKetana', z.minchaKetana().getTime()),
     makeZman('plag', z.plagHaMincha().getTime()),
     makeZman('shkiah', shkiah),
