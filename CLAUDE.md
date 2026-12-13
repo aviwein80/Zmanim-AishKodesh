@@ -1,8 +1,11 @@
-# Zmanim Board — project notes for Claude
+# Aish Kodesh Zmanim Board — project notes for Claude
 
 Offline-first PWA that runs 24/7 as a wall board on an old ~2 GB RAM landscape tablet
 (target viewports **800×480** and **1024×600**). Default location: Bet Shemesh, Israel; any city
 worldwide can be chosen in Settings (26 offline presets, one-time geolocation, city search).
+
+**Phase 2** of the Zmanim Board: seeded from `aviwein80/Zmanim1` `main` (v1), plus offline-first **shul
+davening times** (first shul: Aish Kodesh, Ramat Bet Shemesh) under the UP NEXT card.
 
 ## Hard constraints (do not violate)
 - **Ultra-low RAM.** Vite + vanilla TypeScript + plain CSS only. No frameworks, no web fonts,
@@ -12,14 +15,19 @@ worldwide can be chosen in Settings (26 offline presets, one-time geolocation, c
   cleared before it is re-armed. Event listeners are attached once (delegation), never per render.
 - **100% offline zmanim.** Zmanim, Hebrew date, parsha and candle lighting are computed on-device
   with `@hebcal/core`. The network is only used for weather (optional), the optional location
-  lookup/search in Settings, and app updates.
+  lookup/search in Settings, and app updates. Shul times are static JSON files of the app itself
+  (`public/shuls/`), precached by the service worker like the rest of the shell.
 - **No paid / keyed APIs.** Weather = Open-Meteo (free, no key), cached in `localStorage` scoped to
   the location's lat/lon. City search = Open-Meteo Geocoding; "my location" names the fix with
   BigDataCloud's free client reverse geocoder + Open-Meteo `timezone=auto`; all fall back offline.
 - **Liveliness without cost.** Sky tint, arc glow/stars/fill, the UP NEXT progress bar and weather
   icons change only via attributes/classes/`transform`; no rAF loops, no transitions/animations
   (the verifier asserts zero computed animations/transitions).
-- **Repo:** personal repo `aviwein80/Zmanim1` only. GitHub Pages base path is `/Zmanim1/`.
+- **Repo:** personal repo `aviwein80/Zmanim-AishKodesh` only (never push to `Zmanim1`, the v1 base).
+  GitHub Pages base path is `/Zmanim-AishKodesh/` (`vite.config.ts` `BASE`, manifest `id`).
+- **Same origin as Zmanim1** (`aviwein80.github.io`): localStorage keys (`aishkodesh-board:*`) and the SW
+  cache prefix (`aishkodesh-board-`) must stay distinct from v1's `zmanim-board*`, or each app's service
+  worker deletes the other's caches and they share settings.
 - **Old engines.** Supported floor is Chromium/WebView **73** (build target `chrome73`; `?.`/`??` are
   lowered). Keep CSS working there: no flex `gap` (use sibling margins), no `inset`, and give every
   `min()`/`clamp()` a plain fallback declaration first. `src/polyfills.ts` (first import) adds
@@ -28,21 +36,27 @@ worldwide can be chosen in Settings (26 offline presets, one-time geolocation, c
 ## Architecture (`src/`)
 | File | Role |
 |---|---|
-| `config.ts` | Timing constants (overlay, settings idle, weather, lookup timeout, daily reload) |
+| `config.ts` | Timing constants (overlay 7 s, shul overlay 18 s, settings idle, weather, lookup + shul fetch timeouts, shul retry, daily reload) |
 | `location.ts` | **Pure.** `BoardLocation` `{ name, lat, lon, tzid, il, defaultCandleOffset }`, 26 `PRESETS` (Bet Shemesh first = default), validation (`parseLocation`, IANA check, \|lat\| ≤ 64), `localStorage` persistence. Candle default: 40 Jerusalem/Bet Shemesh, 20 rest of Israel, 18 diaspora |
 | `lookup.ts` | One-time `getCurrentPosition` (never `watchPosition`) + reverse name/timezone; Open-Meteo city search (6 results). One AbortController/timer; calm `LookupError` messages; pure parsers are unit-tested |
-| `time.ts` | Timezone-safe helpers; display timezone = the selected city (`setBoardTimeZone`), `civilDate(instant, tz)`; `formatCountdown()` → `1h 22m` / `22m 59s` / `45s` (never `22:59`); `Intl` formatters cached per zone |
+| `time.ts` | Timezone-safe helpers; display timezone = the selected city (`setBoardTimeZone`), `civilDate(instant, tz)`, `zonedInstant()`, `formatTimeIn()` (shul times in the shul's zone); `formatCountdown()` → `1h 22m` / `22m 59s` / `45s` (never `22:59`); `formatCountdownMinutes()` → `1h 12m` / `12m` (minyanim); `Intl` formatters cached per zone |
 | `zmanim.ts` | **Pure.** `makePlace()`; `computeDay(ymd, candle, place, night)` → 13–16 zmanim (MGA rows carry a 72-min `alt`; optional Rabbeinu Tam + Chatzot HaLayla; zmanim that never occur at high latitude are dropped); `getBoardState()` → next zman, `prevTime` (progress bar) and rollover; `getSolarWindow()` for the arc; small bounded day cache keyed by place + options |
 | `sky.ts` | **Pure.** Five auto-theme sky phases from the day's displayed zmanim: dawn (Alot→Netz), morning (→Chatzot), afternoon (→Plag), golden (→Tzeit), night (Tzeit→Alot) |
 | `arc.ts` | **Pure.** Piecewise-linear arc progress (Netz 0 → Chatzot 0.5 → Shkiah 1; Shkiah 0 → Chatzot HaLayla 0.5 → Netz 1) and SVG point math |
 | `calendar.ts` | Hebrew date (switches at Shkiah, "ליל" prefix), parsha + holidays on the Israel or diaspora schedule (`il`), today's holiday (ranked; BeHaB / Yom Kippur Katan / minor customs hidden; two significant events joined with " · ") |
-| `settings.ts` | `localStorage` settings: theme, 12h/24h, candle offset 40/20/18 (first run = the location's default; choosing a city resets it to that city's default), arc placement, `rabbeinuTam` / `chatzotLayla` (both ON by default) |
+| `settings.ts` | `localStorage` settings: theme, 12h/24h, candle offset 40/20/18 (first run = the location's default; choosing a city resets it to that city's default), arc placement, `rabbeinuTam` / `chatzotLayla` (both ON by default), `shulMode` `'1'` (default) / `'2'` |
 | `weather.ts` | Open-Meteo fetch every 30 min when online, `AbortController` timeout, cache scoped to lat/lon (another city's reading is never shown), `setLocation()` refetches; WMO code → colour SVG icon |
 | `wakelock.ts` | Screen Wake Lock with re-acquire on visibility; graceful no-op when unsupported |
-| `ui.ts` | Builds the DOM once, then pure "set if changed" renderers. Layout: header (Hebrew date, Gregorian date, parsha, colour weather icon + temp with the active city under it, gear); left column = live clock (`#clock`, largest text on screen, plain ink) above the warm-tinted UP NEXT card (`#hero`: badge, name, accent-coloured time, MGA 72 line, progress bar, countdown, arc with sun glow / moon + stars / filled trail); right column = list (16 rows max, no scrolling). Settings sheet = Location column + Display column |
+| `ui.ts` | Builds the DOM once, then pure "set if changed" renderers. Layout: header (Hebrew date, Gregorian date, parsha, colour weather icon + temp with the active city under it, gear); left column, top to bottom = live clock (`#clock`, largest text on screen, plain ink), the compact warm-tinted UP NEXT card (`#hero`: badge + Hebrew name on one line, name, accent-coloured time, MGA 72 line, progress bar, countdown, corner arc with sun glow / moon + stars / filled trail), then the shul card(s) (`#shuls`, fills the rest); right column = list (16 rows max, no scrolling). Settings sheet = Location column + Display column |
+| `shul.ts` | **Pure.** Shul JSON validation (`parseShulSchedule`, `parseShulIndex`), parsha-week matching (`findWeek`: hebcal parsha of the coming Shabbat, checked by date), `shulDay()` (weekday / Friday / Shabbat / special day; "netz" entries resolved from computed sunrise), bounded `ShulDayCache`, `getShulCard()` / `getShulOverlay()` views, `shulRows()` text for the DOM |
+| `shul-service.ts` | Loads `shuls/index.json` + the first two shul files once (one AbortController, `SHUL_TIMEOUT_MS`), retries every 15 min on failure and on `online`; per-slot state loading / empty / error / ready |
+| `shul-ui.ts` | Shul card(s) + expanded shul card: fixed row pools (8 per card, 9 per overlay column) created once; layouts `list` (1 Shul), `grid` (Friday/Shabbat), `compact` (2 Shuls); `msg` / `placeholder` states |
 | `main.ts` | Bootstrap + one self-aligning 1 s `setTimeout` loop; full refresh only on minute/zman boundaries or when the clock jumps backwards |
 | `polyfills.ts` | Must stay the first import of `main.ts` |
-| `sw/sw-template.js` | Service worker template; `vite.config.ts` injects the precache list + content hash at build |
+| `sw/sw-template.js` | Service worker template; `vite.config.ts` injects the precache list (every `dist/` file, incl. `shuls/*.json`) + content hash at build, so a new shul JSON = a new SW = a new cache |
+| `public/shuls/` | `index.json` (`[{ id, name, hebrewName, city, file }]`) + one schedule JSON per shul (`aish-kodesh.json`, generated — never hand-edit) |
+| `scripts/lib/aishkodesh-parse.mjs` | **Pure** sheet parser + validator (plain ESM JS, `@ts-check`, types in `.d.mts`), shared by the update script and Vitest |
+| `scripts/update-aishkodesh.mjs` | Downloads `condensed.pdf`, `pdftotext -layout` + `pdfinfo`, reads netz offsets from the shul's `times.html`, parses, validates, writes the JSON only if it changed and passed (`--check`, `--pdf`, `--text`, `--title`) |
 
 Zmanim definitions (hebcal) follow **MyZmanim (Beit Shemesh)**: Alot 16.1° (`alotHaShachar`), Misheyakir 11.5°,
 Netz/Shkiah sea-level, GRA = sunrise→sunset, Tzeit 8.5°. MGA Shema/Tefillah show two opinions in one row:
@@ -62,6 +76,51 @@ down to Rabbeinu Tam, then Chatzot HaLayla, then rolls to tomorrow's Alot. Chatz
 midnight (Israel summer ≈ 00:41): until it passes, `getBoardState()` keeps showing the previous day's list.
 All times are computed and displayed in the selected location's timezone regardless of the device timezone.
 
+## Shul davening times
+**Schedule JSON** (`public/shuls/<id>.json`, `src/shul.ts` types): metadata (`sourceUrl`, `updatedAt`, `seasonTitle`,
+`validFrom`, `validThrough`, `location` = the shul's lat/lon/tz/il, `notes`), `weeks` keyed by the hebcal parsha name of
+the week's Shabbat (Sunday → Shabbat; `start`, `shabbatDate`, `weekday[]`, `erevShabbat[]`, `shabbat[]`, `marked`,
+`markedDates`, `sheet` = values kept for reference only) and `specialDays` (e.g. `asara-btevet`, `2026-12-20`, whose
+entries replace those roles that day and inherit the rest, e.g. Maariv). Entry: `{ role, label, he, time: "HH:MM" | "netz",
+offsetMin?, days? (0 = Sun … 5 = Fri), flagged?, reason?, marked?, note? }`. Times are wall-clock in the shul's zone.
+
+**Aish Kodesh sheet semantics** (confirmed against the shul's weekly `times.html`):
+- Weekday "נץ" = the netz minyan's *start*: ceil(sunrise) − 32 min (Shabbat: −50, already printed as a time on the
+  sheet). Offsets are read from `times.html` each run ("Weekdays: 32 mins. before neitz; Shabbat: 50 …").
+- "7:00\6:50" = 6:50 Monday & Thursday (Torah reading), 7:00 the other weekdays incl. Friday.
+- "**" = Rosh Chodesh / Chanukah week: Shacharit may differ on those days. Only the starred times are marked, only on
+  hebcal's Rosh Chodesh / Chanukah dates (`markedDates`); the board shows "**" + a note, never a guessed time.
+- "קבלת שבת" column = Mincha Erev Shabbat (shown as "Kabbalat Shabbat"); Friday also keeps weekday Shacharit and
+  Mincha Gedola 13:20. The sheet's own shkiah / sof zman columns differ from the board's MyZmanim rules → not shown.
+
+**Parser / validation** (`buildSchedule`): bidi-stripped `pdftotext -layout` → 16 columns located by character centres of
+the full rows (a special-day row maps to the nearest centres) → header words present, every cell HH:MM, parsha rows
+match hebcal's consecutive parshiyot (Israel schedule, title's Hebrew year), special rows known (`SPECIAL_DAYS`),
+each day's minyanim in order. A season-trend check per column (fixed / tracks netz / tracks shkiah, whichever fits best)
+flags values > 20 min off trend: **flagged** values stay in the JSON (`flagged: true`) but are shown as "check", never
+as a time or as next (Winter 5787: Ki Tisa Shabbat Mincha 14:45). More than 4 flags = the layout moved → fail.
+Any error → exit 1, nothing written. `mergeSchedules` keeps still-current weeks of the old sheet when next season's
+sheet is posted early; `sameSchedule` ignores `updatedAt`, so an unchanged sheet never commits.
+
+**Card** (left column, under UP NEXT): Sun–Thu = the next 4 minyanim across today → the next 2 days ("Tomorrow" tags),
+first highlighted with `in 1h 12m` / `in 12m`; Friday (all day) and Shabbat until its last minyan = Kabbalat Shabbat +
+every Shabbat minyan in a two-column grid with the countdown in the header; outside the sheet = calm "Schedule out of
+date" / "not started yet". Same 12h/24h setting; a shul in another zone than the board says "· local time".
+Tap = expanded card: all of today + this Shabbat (on Shabbat: tomorrow), notes for flagged / "**", footer
+"Updated <date> · season · Source"; closes after 18 s, on ✕, Escape or a tap outside (not inside).
+**2 Shuls** (Settings → Shul display): two compact cards (next 2 each), each opens its own expanded card; with one
+shul in `index.json` the second slot shows "Second shul slot ready". Test fixture: `tests/fixtures/shuls-two/`.
+**Adding a shul**: add its JSON (same schema) to `public/shuls/` and an entry to `index.json`; only the first two
+entries are shown.
+
+**Weekly update** (`.github/workflows/update-shul-times.yml`): Sundays 04:23 UTC + manual dispatch; installs
+poppler-utils, runs the update script; only if the JSON changed: `npm test && npm run build`, commit `public/shuls/`
+to `main` as github-actions[bot], then dispatch `deploy.yml` via REST (a push made with `GITHUB_TOKEN` starts no other
+workflow; needs `actions: write`). A failed parse fails the run (GitHub emails the owner) and the last good JSON stays
+live. GitHub disables scheduled workflows in public repos after 60 days without repo activity — re-enable it under
+Actions if the sheet has not changed for a while. Date-specific tests use the frozen fixture
+`tests/fixtures/aishkodesh-condensed.txt` (winter 5787), so they keep passing after the live JSON moves on.
+
 ## Runtime behaviour worth knowing
 - `?at=<ISO with offset>` simulates another moment (clock keeps running), e.g. `?at=2026-12-18T15:50:00%2B02:00`.
   Used by tests and the browser verifier; never needed in production.
@@ -72,9 +131,12 @@ All times are computed and displayed in the selected location's timezone regardl
   retried on `online` and hourly. SW cache lookups use `ignoreVary` (Vary: Origin hosts).
 - The settings sheet closes itself after 60 s idle; the tap-to-enlarge card after 7 s.
 - An inline watchdog in `index.html` shows a "browser too old" notice if the module never starts.
-- Kiosk/bookmark URL must end with a slash (`…/Zmanim1/`); without it the page is outside the SW scope.
-- Settings live in `localStorage` key `zmanim-board:settings:v1`; location in `zmanim-board:location:v1`;
-  weather cache in `zmanim-board:weather:v1` (with lat/lon; ignored for any other place).
+- Kiosk/bookmark URL must end with a slash (`…/Zmanim-AishKodesh/`); without it the page is outside the SW scope.
+- Settings live in `localStorage` key `aishkodesh-board:settings:v1`; location in `aishkodesh-board:location:v1`;
+  weather cache in `aishkodesh-board:weather:v1` (with lat/lon; ignored for any other place). SW caches are
+  `aishkodesh-board-<hash>`.
+- The shul card renders inside `refresh()` (minute / zman boundaries) in its own try/catch; the shul overlay re-renders
+  there too. The daily reload is skipped while either overlay is open.
 - The auto theme sets `data-theme` (light/dark) plus `data-sky` (5 phases) on `<html>`; manual Light/Dark
   remove `data-sky`. Phases flip only at zman times, which are already refresh boundaries.
 - Playwright for `verify:browser` is not a dependency (use a global install / `npx playwright install chromium`).
@@ -85,19 +147,27 @@ npm ci
 npm run build            # tsc --noEmit + vite build — must be zero errors
 npm test                 # Vitest: zmanim (GRA+MGA, rollover, from-Tzeit edge), night zmanim + midnight rollover,
                          # worldwide presets (Israel vs diaspora, NY/London timezones, London June), location +
-                         # weather-cache scoping, lookup parsers, sky phases, settings, header calendar, arc math
-npm run preview &        # http://localhost:4173/Zmanim1/
+                         # weather-cache scoping, lookup parsers, sky phases, settings, header calendar, arc math,
+                         # shul sheet parser (19 parshiyot, Asara B'Tevet, ** weeks, Ki Tisa flag, broken-sheet
+                         # failures), parsha-week matching, netz resolution, weekday/Friday/Shabbat/fast-day cards,
+                         # out of date, 1 vs 2 shuls, expanded card
+npm run preview &        # http://localhost:4173/Zmanim-AishKodesh/
 npm run verify:browser   # Playwright (global install): 800x480 + 1024x600 overflow in auto-12h / light-12h /
                          # dark-24h, live clock ≥ 1.4× the UP NEXT time, human countdown format,
                          # overlay open + 7 s auto-dismiss, network drop + in-place reload,
                          # offline restart (SW fetches blocked too), Erev Shabbat 16 rows, Tzeit → Rabbeinu Tam →
                          # Chatzot HaLayla (live), 5 sky phases, New York + offline reload, search, geolocation,
-                         # zero CSS animations, zero console errors (weather/geocoding APIs are mocked)
+                         # left column clock → UP NEXT → shul card, shul card weekday / Friday+Shabbat grid /
+                         # Asara B'Tevet / Ki Tisa "check" / out of date, expanded shul card (fits, 18 s dismiss,
+                         # ✕ / tap outside), 2 Shuls (placeholder + fixture shul), shul card offline from the SW
+                         # cache, zero CSS animations, zero console errors (weather/geocoding APIs are mocked)
+npm run update:shul -- --check   # live sheet: download + parse + validate, writes nothing (needs poppler-utils)
 ```
 
 ## Deploy
-`.github/workflows/deploy.yml` builds, tests and deploys `dist/` to GitHub Pages on push to `main`.
+`.github/workflows/deploy.yml` builds, tests and deploys `dist/` to GitHub Pages on push to `main` (and on
+workflow_dispatch, which the weekly shul update uses).
 One-time repo settings, in this order: **Settings → General → Default branch: `main`** (the
 `github-pages` environment only allows the default branch to deploy), then
-**Settings → Pages → Source: GitHub Actions**. Set the manifest `id` (`/Zmanim1/`) before the first
+**Settings → Pages → Source: GitHub Actions**. Set the manifest `id` (`/Zmanim-AishKodesh/`) before the first
 install on the tablet — changing it later orphans the installed app.

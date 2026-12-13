@@ -20,7 +20,7 @@ export interface PresetCity extends BoardLocation {
   region: string;
 }
 
-export const LOCATION_KEY = 'zmanim-board:location:v1';
+export const LOCATION_KEY = 'aishkodesh-board:location:v1';
 
 /** Zmanim need a real sunrise and sunset every day: stay well clear of the polar circles. */
 export const MAX_ABS_LATITUDE = 64;

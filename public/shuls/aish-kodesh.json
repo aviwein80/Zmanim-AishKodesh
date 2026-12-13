@@ -1,0 +1,712 @@
+{
+  "schemaVersion": 1,
+  "id": "aish-kodesh",
+  "name": "Aish Kodesh",
+  "hebrewName": "אש קודש",
+  "city": "Ramat Bet Shemesh",
+  "sourceUrl": "https://www.aishkodesh.org.il/condensed.pdf",
+  "sourceTitle": "זמנים חורף תשפז",
+  "sourceModified": "2026-10-18T11:40:30.000Z",
+  "updatedAt": "2026-12-13T16:22:46.165Z",
+  "seasonTitle": "Winter 5787 · חורף תשפ״ז",
+  "validFrom": "2026-10-18",
+  "validThrough": "2027-02-27",
+  "location": {
+    "lat": 31.747,
+    "lon": 34.9881,
+    "tzid": "Asia/Jerusalem",
+    "il": true
+  },
+  "netzMinyan": {
+    "weekdayMinutesBeforeSunrise": 32,
+    "shabbatMinutesBeforeSunrise": 50,
+    "source": "https://www.aishkodesh.org.il/times.html"
+  },
+  "notes": {
+    "marked": "** Rosh Chodesh / Chanukah: Shacharit may be earlier on those days — check the shul's weekly notice.",
+    "flagged": "Looks like a typo on the sheet (out of sequence) — check with the shul."
+  },
+  "weeks": {
+    "Lech-Lecha": {
+      "he": "לך־לך",
+      "sheetName": "לך לך",
+      "start": "2026-10-18",
+      "shabbatDate": "2026-10-24",
+      "marked": false,
+      "markedDates": [],
+      "weekday": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "netz", "offsetMin": -32},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "06:50", "days": [1, 4], "note": "Mon & Thu"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "07:00", "days": [0, 2, 3, 5]},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "17:50", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "18:30", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "19:30", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "21:15", "days": [0, 1, 2, 3, 4]}
+      ],
+      "erevShabbat": [
+        {"role": "kabbalatShabbat", "label": "Kabbalat Shabbat", "he": "קבלת שבת", "time": "17:45"}
+      ],
+      "shabbat": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "06:01"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:30"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "17:05"},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "18:36"},
+        {"role": "maariv", "label": "Maariv R\"T", "he": "מעריב ר״ת", "time": "19:13"}
+      ],
+      "sheet": {
+        "shkiah": "18:01",
+        "sofZmanShema": "09:37"
+      }
+    },
+    "Vayera": {
+      "he": "וירא",
+      "sheetName": "וירא",
+      "start": "2026-10-25",
+      "shabbatDate": "2026-10-31",
+      "marked": false,
+      "markedDates": [],
+      "weekday": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "netz", "offsetMin": -32},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "06:50", "days": [1, 4], "note": "Mon & Thu"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "07:00", "days": [0, 2, 3, 5]},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "16:45", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:25", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "19:30", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "21:15", "days": [0, 1, 2, 3, 4]}
+      ],
+      "erevShabbat": [
+        {"role": "kabbalatShabbat", "label": "Kabbalat Shabbat", "he": "קבלת שבת", "time": "16:40"}
+      ],
+      "shabbat": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "05:06"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "16:00"},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:29"},
+        {"role": "maariv", "label": "Maariv R\"T", "he": "מעריב ר״ת", "time": "18:07"}
+      ],
+      "sheet": {
+        "shkiah": "16:55",
+        "sofZmanShema": "08:39"
+      }
+    },
+    "Chayei Sara": {
+      "he": "חיי שרה",
+      "sheetName": "חיי שרה",
+      "start": "2026-11-01",
+      "shabbatDate": "2026-11-07",
+      "marked": false,
+      "markedDates": [],
+      "weekday": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "netz", "offsetMin": -32},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "06:50", "days": [1, 4], "note": "Mon & Thu"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "07:00", "days": [0, 2, 3, 5]},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "16:40", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:20", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "19:30", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "21:15", "days": [0, 1, 2, 3, 4]}
+      ],
+      "erevShabbat": [
+        {"role": "kabbalatShabbat", "label": "Kabbalat Shabbat", "he": "קבלת שבת", "time": "16:30"}
+      ],
+      "shabbat": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "05:13"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "15:55"},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:24"},
+        {"role": "maariv", "label": "Maariv R\"T", "he": "מעריב ר״ת", "time": "18:01"}
+      ],
+      "sheet": {
+        "shkiah": "16:49",
+        "sofZmanShema": "08:42"
+      }
+    },
+    "Toldot": {
+      "he": "תולדות",
+      "sheetName": "תולדות",
+      "start": "2026-11-08",
+      "shabbatDate": "2026-11-14",
+      "marked": true,
+      "markedDates": [
+        "2026-11-10",
+        "2026-11-11"
+      ],
+      "weekday": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "netz", "offsetMin": -32},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "06:50", "days": [1, 4], "note": "Mon & Thu", "marked": true},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "07:00", "days": [0, 2, 3, 5], "marked": true},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "16:35", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:15", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "19:30", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "21:15", "days": [0, 1, 2, 3, 4]}
+      ],
+      "erevShabbat": [
+        {"role": "kabbalatShabbat", "label": "Kabbalat Shabbat", "he": "קבלת שבת", "time": "16:25"}
+      ],
+      "shabbat": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "05:18"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "15:50"},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:20"},
+        {"role": "maariv", "label": "Maariv R\"T", "he": "מעריב ר״ת", "time": "17:57"}
+      ],
+      "sheet": {
+        "shkiah": "16:44",
+        "sofZmanShema": "08:45"
+      }
+    },
+    "Vayetzei": {
+      "he": "ויצא",
+      "sheetName": "ויצא",
+      "start": "2026-11-15",
+      "shabbatDate": "2026-11-21",
+      "marked": false,
+      "markedDates": [],
+      "weekday": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "netz", "offsetMin": -32},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "06:50", "days": [1, 4], "note": "Mon & Thu"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "07:00", "days": [0, 2, 3, 5]},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "16:30", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:10", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "19:30", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "21:15", "days": [0, 1, 2, 3, 4]}
+      ],
+      "erevShabbat": [
+        {"role": "kabbalatShabbat", "label": "Kabbalat Shabbat", "he": "קבלת שבת", "time": "16:25"}
+      ],
+      "shabbat": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "05:24"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "15:45"},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:17"},
+        {"role": "maariv", "label": "Maariv R\"T", "he": "מעריב ר״ת", "time": "17:53"}
+      ],
+      "sheet": {
+        "shkiah": "16:41",
+        "sofZmanShema": "08:49"
+      }
+    },
+    "Vayishlach": {
+      "he": "וישלח",
+      "sheetName": "וישלח",
+      "start": "2026-11-22",
+      "shabbatDate": "2026-11-28",
+      "marked": false,
+      "markedDates": [],
+      "weekday": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "netz", "offsetMin": -32},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "06:50", "days": [1, 4], "note": "Mon & Thu"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "07:00", "days": [0, 2, 3, 5]},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "16:25", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:05", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "19:30", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "21:15", "days": [0, 1, 2, 3, 4]}
+      ],
+      "erevShabbat": [
+        {"role": "kabbalatShabbat", "label": "Kabbalat Shabbat", "he": "קבלת שבת", "time": "16:20"}
+      ],
+      "shabbat": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "05:30"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "15:45"},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:16"},
+        {"role": "maariv", "label": "Maariv R\"T", "he": "מעריב ר״ת", "time": "17:52"}
+      ],
+      "sheet": {
+        "shkiah": "16:39",
+        "sofZmanShema": "08:53"
+      }
+    },
+    "Vayeshev": {
+      "he": "וישב",
+      "sheetName": "וישב",
+      "start": "2026-11-29",
+      "shabbatDate": "2026-12-05",
+      "marked": false,
+      "markedDates": [],
+      "weekday": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "netz", "offsetMin": -32},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "06:50", "days": [1, 4], "note": "Mon & Thu"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "07:00", "days": [0, 2, 3, 5]},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "16:25", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:05", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "19:30", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "21:15", "days": [0, 1, 2, 3, 4]}
+      ],
+      "erevShabbat": [
+        {"role": "kabbalatShabbat", "label": "Kabbalat Shabbat", "he": "קבלת שבת", "time": "16:20"}
+      ],
+      "shabbat": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "05:36"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "15:40"},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:16"},
+        {"role": "maariv", "label": "Maariv R\"T", "he": "מעריב ר״ת", "time": "17:51"}
+      ],
+      "sheet": {
+        "shkiah": "16:38",
+        "sofZmanShema": "08:57"
+      }
+    },
+    "Miketz": {
+      "he": "מקץ",
+      "sheetName": "מקץ",
+      "start": "2026-12-06",
+      "shabbatDate": "2026-12-12",
+      "marked": true,
+      "markedDates": [
+        "2026-12-06",
+        "2026-12-07",
+        "2026-12-08",
+        "2026-12-09",
+        "2026-12-10",
+        "2026-12-11"
+      ],
+      "weekday": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "netz", "offsetMin": -32},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "06:50", "days": [1, 4], "note": "Mon & Thu", "marked": true},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "07:00", "days": [0, 2, 3, 5], "marked": true},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "16:25", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:05", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "19:30", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "21:15", "days": [0, 1, 2, 3, 4]}
+      ],
+      "erevShabbat": [
+        {"role": "kabbalatShabbat", "label": "Kabbalat Shabbat", "he": "קבלת שבת", "time": "16:20"}
+      ],
+      "shabbat": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "05:41"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "15:45"},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:17"},
+        {"role": "maariv", "label": "Maariv R\"T", "he": "מעריב ר״ת", "time": "17:52"}
+      ],
+      "sheet": {
+        "shkiah": "16:39",
+        "sofZmanShema": "09:01"
+      }
+    },
+    "Vayigash": {
+      "he": "ויגש",
+      "sheetName": "ויגש",
+      "start": "2026-12-13",
+      "shabbatDate": "2026-12-19",
+      "marked": false,
+      "markedDates": [],
+      "weekday": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "netz", "offsetMin": -32},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "06:50", "days": [1, 4], "note": "Mon & Thu"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "07:00", "days": [0, 2, 3, 5]},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "16:30", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:10", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "19:30", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "21:15", "days": [0, 1, 2, 3, 4]}
+      ],
+      "erevShabbat": [
+        {"role": "kabbalatShabbat", "label": "Kabbalat Shabbat", "he": "קבלת שבת", "time": "16:25"}
+      ],
+      "shabbat": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "05:45"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "15:50"},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:20"},
+        {"role": "maariv", "label": "Maariv R\"T", "he": "מעריב ר״ת", "time": "17:55"}
+      ],
+      "sheet": {
+        "shkiah": "16:42",
+        "sofZmanShema": "09:05"
+      }
+    },
+    "Vayechi": {
+      "he": "ויחי",
+      "sheetName": "ויחי",
+      "start": "2026-12-20",
+      "shabbatDate": "2026-12-26",
+      "marked": false,
+      "markedDates": [],
+      "weekday": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "netz", "offsetMin": -32},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "06:50", "days": [1, 4], "note": "Mon & Thu"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "07:00", "days": [0, 2, 3, 5]},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "16:30", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:10", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "19:30", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "21:15", "days": [0, 1, 2, 3, 4]}
+      ],
+      "erevShabbat": [
+        {"role": "kabbalatShabbat", "label": "Kabbalat Shabbat", "he": "קבלת שבת", "time": "16:30"}
+      ],
+      "shabbat": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "05:49"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "15:50"},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:23"},
+        {"role": "maariv", "label": "Maariv R\"T", "he": "מעריב ר״ת", "time": "17:58"}
+      ],
+      "sheet": {
+        "shkiah": "16:45",
+        "sofZmanShema": "09:09"
+      }
+    },
+    "Shemot": {
+      "he": "שמות",
+      "sheetName": "שמות",
+      "start": "2026-12-27",
+      "shabbatDate": "2027-01-02",
+      "marked": false,
+      "markedDates": [],
+      "weekday": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "netz", "offsetMin": -32},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "06:50", "days": [1, 4], "note": "Mon & Thu"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "07:00", "days": [0, 2, 3, 5]},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "16:35", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:15", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "19:30", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "21:15", "days": [0, 1, 2, 3, 4]}
+      ],
+      "erevShabbat": [
+        {"role": "kabbalatShabbat", "label": "Kabbalat Shabbat", "he": "קבלת שבת", "time": "16:35"}
+      ],
+      "shabbat": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "05:51"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "15:55"},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:28"},
+        {"role": "maariv", "label": "Maariv R\"T", "he": "מעריב ר״ת", "time": "18:03"}
+      ],
+      "sheet": {
+        "shkiah": "16:50",
+        "sofZmanShema": "09:12"
+      }
+    },
+    "Vaera": {
+      "he": "וארא",
+      "sheetName": "וארא",
+      "start": "2027-01-03",
+      "shabbatDate": "2027-01-09",
+      "marked": false,
+      "markedDates": [],
+      "weekday": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "netz", "offsetMin": -32},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "06:50", "days": [1, 4], "note": "Mon & Thu"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "07:00", "days": [0, 2, 3, 5]},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "16:40", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:20", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "19:30", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "21:15", "days": [0, 1, 2, 3, 4]}
+      ],
+      "erevShabbat": [
+        {"role": "kabbalatShabbat", "label": "Kabbalat Shabbat", "he": "קבלת שבת", "time": "16:40"}
+      ],
+      "shabbat": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "05:52"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "16:00"},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:33"},
+        {"role": "maariv", "label": "Maariv R\"T", "he": "מעריב ר״ת", "time": "18:09"}
+      ],
+      "sheet": {
+        "shkiah": "16:55",
+        "sofZmanShema": "09:13"
+      }
+    },
+    "Bo": {
+      "he": "בא",
+      "sheetName": "בא",
+      "start": "2027-01-10",
+      "shabbatDate": "2027-01-16",
+      "marked": false,
+      "markedDates": [],
+      "weekday": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "netz", "offsetMin": -32},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "06:50", "days": [1, 4], "note": "Mon & Thu"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "07:00", "days": [0, 2, 3, 5]},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "16:45", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:25", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "19:30", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "21:15", "days": [0, 1, 2, 3, 4]}
+      ],
+      "erevShabbat": [
+        {"role": "kabbalatShabbat", "label": "Kabbalat Shabbat", "he": "קבלת שבת", "time": "16:45"}
+      ],
+      "shabbat": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "05:51"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "16:05"},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:39"},
+        {"role": "maariv", "label": "Maariv R\"T", "he": "מעריב ר״ת", "time": "18:15"}
+      ],
+      "sheet": {
+        "shkiah": "17:01",
+        "sofZmanShema": "09:14"
+      }
+    },
+    "Beshalach": {
+      "he": "בשלח",
+      "sheetName": "בשלח",
+      "start": "2027-01-17",
+      "shabbatDate": "2027-01-23",
+      "marked": false,
+      "markedDates": [],
+      "weekday": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "netz", "offsetMin": -32},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "06:50", "days": [1, 4], "note": "Mon & Thu"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "07:00", "days": [0, 2, 3, 5]},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "16:50", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:30", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "19:30", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "21:15", "days": [0, 1, 2, 3, 4]}
+      ],
+      "erevShabbat": [
+        {"role": "kabbalatShabbat", "label": "Kabbalat Shabbat", "he": "קבלת שבת", "time": "16:50"}
+      ],
+      "shabbat": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "05:49"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "16:15"},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:45"},
+        {"role": "maariv", "label": "Maariv R\"T", "he": "מעריב ר״ת", "time": "18:21"}
+      ],
+      "sheet": {
+        "shkiah": "17:07",
+        "sofZmanShema": "09:15"
+      }
+    },
+    "Yitro": {
+      "he": "יתרו",
+      "sheetName": "יתרו",
+      "start": "2027-01-24",
+      "shabbatDate": "2027-01-30",
+      "marked": false,
+      "markedDates": [],
+      "weekday": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "netz", "offsetMin": -32},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "06:50", "days": [1, 4], "note": "Mon & Thu"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "07:00", "days": [0, 2, 3, 5]},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "16:55", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:35", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "19:30", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "21:15", "days": [0, 1, 2, 3, 4]}
+      ],
+      "erevShabbat": [
+        {"role": "kabbalatShabbat", "label": "Kabbalat Shabbat", "he": "קבלת שבת", "time": "16:55"}
+      ],
+      "shabbat": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "05:46"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "16:20"},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:51"},
+        {"role": "maariv", "label": "Maariv R\"T", "he": "מעריב ר״ת", "time": "18:27"}
+      ],
+      "sheet": {
+        "shkiah": "17:14",
+        "sofZmanShema": "09:14"
+      }
+    },
+    "Mishpatim": {
+      "he": "משפטים",
+      "sheetName": "משפטים",
+      "start": "2027-01-31",
+      "shabbatDate": "2027-02-06",
+      "marked": false,
+      "markedDates": [],
+      "weekday": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "netz", "offsetMin": -32},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "06:50", "days": [1, 4], "note": "Mon & Thu"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "07:00", "days": [0, 2, 3, 5]},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "17:05", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:45", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "19:30", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "21:15", "days": [0, 1, 2, 3, 4]}
+      ],
+      "erevShabbat": [
+        {"role": "kabbalatShabbat", "label": "Kabbalat Shabbat", "he": "קבלת שבת", "time": "17:05"}
+      ],
+      "shabbat": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "05:41"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "16:25"},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:56"},
+        {"role": "maariv", "label": "Maariv R\"T", "he": "מעריב ר״ת", "time": "18:34"}
+      ],
+      "sheet": {
+        "shkiah": "17:20",
+        "sofZmanShema": "09:12"
+      }
+    },
+    "Terumah": {
+      "he": "תרומה",
+      "sheetName": "תרומה",
+      "start": "2027-02-07",
+      "shabbatDate": "2027-02-13",
+      "marked": true,
+      "markedDates": [
+        "2027-02-07",
+        "2027-02-08"
+      ],
+      "weekday": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "netz", "offsetMin": -32},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "06:50", "days": [1, 4], "note": "Mon & Thu", "marked": true},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "07:00", "days": [0, 2, 3, 5], "marked": true},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "17:10", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:50", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "19:30", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "21:15", "days": [0, 1, 2, 3, 4]}
+      ],
+      "erevShabbat": [
+        {"role": "kabbalatShabbat", "label": "Kabbalat Shabbat", "he": "קבלת שבת", "time": "17:10"}
+      ],
+      "shabbat": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "05:35"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "16:30"},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "18:02"},
+        {"role": "maariv", "label": "Maariv R\"T", "he": "מעריב ר״ת", "time": "18:40"}
+      ],
+      "sheet": {
+        "shkiah": "17:26",
+        "sofZmanShema": "09:09"
+      }
+    },
+    "Tetzaveh": {
+      "he": "תצוה",
+      "sheetName": "תצוה",
+      "start": "2027-02-14",
+      "shabbatDate": "2027-02-20",
+      "marked": false,
+      "markedDates": [],
+      "weekday": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "netz", "offsetMin": -32},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "06:50", "days": [1, 4], "note": "Mon & Thu"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "07:00", "days": [0, 2, 3, 5]},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "17:15", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:55", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "19:30", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "21:15", "days": [0, 1, 2, 3, 4]}
+      ],
+      "erevShabbat": [
+        {"role": "kabbalatShabbat", "label": "Kabbalat Shabbat", "he": "קבלת שבת", "time": "17:15"}
+      ],
+      "shabbat": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "05:28"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "16:40"},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "18:08"},
+        {"role": "maariv", "label": "Maariv R\"T", "he": "מעריב ר״ת", "time": "18:46"}
+      ],
+      "sheet": {
+        "shkiah": "17:32",
+        "sofZmanShema": "09:05"
+      }
+    },
+    "Ki Tisa": {
+      "he": "כי תשא",
+      "sheetName": "כי תשא",
+      "start": "2027-02-21",
+      "shabbatDate": "2027-02-27",
+      "marked": false,
+      "markedDates": [],
+      "weekday": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "netz", "offsetMin": -32},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "06:50", "days": [1, 4], "note": "Mon & Thu"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "07:00", "days": [0, 2, 3, 5]},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "17:20", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "18:00", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "19:30", "days": [0, 1, 2, 3, 4]},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "21:15", "days": [0, 1, 2, 3, 4]}
+      ],
+      "erevShabbat": [
+        {"role": "kabbalatShabbat", "label": "Kabbalat Shabbat", "he": "קבלת שבת", "time": "17:20"}
+      ],
+      "shabbat": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "05:21"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "14:45", "flagged": true, "reason": "out of sequence: 118 min off this column's trend (tracks sunset)"},
+        {"role": "maariv", "label": "Maariv", "he": "מעריב", "time": "18:13"},
+        {"role": "maariv", "label": "Maariv R\"T", "he": "מעריב ר״ת", "time": "18:51"}
+      ],
+      "sheet": {
+        "shkiah": "17:38",
+        "sofZmanShema": "09:01"
+      }
+    }
+  },
+  "specialDays": {
+    "asara-btevet": {
+      "date": "2026-12-20",
+      "name": "Asara B'Tevet",
+      "he": "עשרה בטבת",
+      "kind": "fast",
+      "entries": [
+        {"role": "shacharit", "label": "Netz", "he": "נץ", "time": "netz", "offsetMin": -32},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "06:40"},
+        {"role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:15"},
+        {"role": "minchaGedola", "label": "Mincha Gedola", "he": "מנחה גדולה", "time": "13:20"},
+        {"role": "mincha", "label": "Mincha", "he": "מנחה", "time": "16:10"}
+      ]
+    }
+  },
+  "validation": {
+    "weeks": 19,
+    "specialDays": 1,
+    "flagged": [
+      "Ki Tisa shabbat.mincha 14:45: out of sequence: 118 min off this column's trend (tracks sunset)"
+    ]
+  }
+}

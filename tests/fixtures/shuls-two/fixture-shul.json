@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "id": "fixture-shul",
+  "name": "Fixture Shul",
+  "hebrewName": "בית כנסת לדוגמה",
+  "city": "Bet Shemesh",
+  "sourceUrl": "https://example.invalid/fixture.pdf",
+  "updatedAt": "2026-12-01T08:00:00.000Z",
+  "seasonTitle": "Test fixture (fictional shul)",
+  "validFrom": "2026-12-13",
+  "validThrough": "2026-12-26",
+  "location": { "lat": 31.7470, "lon": 34.9881, "tzid": "Asia/Jerusalem", "il": true },
+  "notes": { "marked": "", "flagged": "" },
+  "weeks": {
+    "Vayigash": {
+      "he": "ויגש", "start": "2026-12-13", "shabbatDate": "2026-12-19", "marked": false, "markedDates": [],
+      "weekday": [
+        { "role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "06:15" },
+        { "role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "07:30" },
+        { "role": "mincha", "label": "Mincha", "he": "מנחה", "time": "16:20", "days": [0, 1, 2, 3, 4] },
+        { "role": "maariv", "label": "Maariv", "he": "מעריב", "time": "20:00", "days": [0, 1, 2, 3, 4] }
+      ],
+      "erevShabbat": [{ "role": "kabbalatShabbat", "label": "Kabbalat Shabbat", "he": "קבלת שבת", "time": "16:15" }],
+      "shabbat": [
+        { "role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:30" },
+        { "role": "mincha", "label": "Mincha", "he": "מנחה", "time": "16:00" },
+        { "role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:25" }
+      ]
+    },
+    "Vayechi": {
+      "he": "ויחי", "start": "2026-12-20", "shabbatDate": "2026-12-26", "marked": false, "markedDates": [],
+      "weekday": [
+        { "role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "06:15" },
+        { "role": "mincha", "label": "Mincha", "he": "מנחה", "time": "16:25", "days": [0, 1, 2, 3, 4] },
+        { "role": "maariv", "label": "Maariv", "he": "מעריב", "time": "20:00", "days": [0, 1, 2, 3, 4] }
+      ],
+      "erevShabbat": [{ "role": "kabbalatShabbat", "label": "Kabbalat Shabbat", "he": "קבלת שבת", "time": "16:20" }],
+      "shabbat": [
+        { "role": "shacharit", "label": "Shacharit", "he": "שחרית", "time": "08:30" },
+        { "role": "mincha", "label": "Mincha", "he": "מנחה", "time": "16:05" },
+        { "role": "maariv", "label": "Maariv", "he": "מעריב", "time": "17:30" }
+      ]
+    }
+  },
+  "specialDays": {}
+}

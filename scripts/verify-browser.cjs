@@ -38,7 +38,7 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
-const URL_BASE = process.env.VERIFY_URL || 'http://localhost:4173/Zmanim1/';
+const URL_BASE = process.env.VERIFY_URL || 'http://localhost:4173/Zmanim-AishKodesh/';
 const OUT = path.join(ROOT, 'verify-output');
 const VIEWPORTS = [
   { width: 800, height: 480 },
@@ -63,8 +63,8 @@ const VARIANTS = [
   ['light-12h', { theme: 'light', timeFormat: '12h', candleMins: 40, arc: 'corner' }],
   ['dark-24h', { theme: 'dark', timeFormat: '24h', candleMins: 40, arc: 'corner' }],
 ];
-const SETTINGS_KEY = 'zmanim-board:settings:v1';
-const LOCATION_KEY = 'zmanim-board:location:v1';
+const SETTINGS_KEY = 'aishkodesh-board:settings:v1';
+const LOCATION_KEY = 'aishkodesh-board:location:v1';
 const NEW_YORK = { name: 'New York', lat: 40.7128, lon: -74.006, tzid: 'America/New_York', il: false, defaultCandleOffset: 18 };
 const PRIVACY_NOTE = 'Checks your location once to set your city, saves it on this device, and never tracks you again.';
 const COUNTDOWN_RE = /^(\d+h \d+m|\d+m \d+s|\d+s)$/;
@@ -150,6 +150,7 @@ function auditLayout() {
   const containers = [
     ['.hdr', '.hdr > *'],
     ['.left', '.left > *'],
+    ['#shuls', '#shuls > .shul-card'],
     ['#hero', '#hero .hero-eyebrow, #hero .hero-name, #hero .hero-he, #hero .hero-time, #hero .hero-countdown'],
     ['#list', '#list .row'],
   ];
@@ -179,6 +180,35 @@ function auditLayout() {
       const pr = part.getBoundingClientRect();
       if (pr.height > rect.height + 0.75) problems.push(`row ${el.dataset.id}: ${part.className} taller than row`);
     }
+  }
+
+  // Left column, top to bottom: live clock, UP NEXT, shul card(s) — stacked, never overlapping.
+  const stack = ['#clock', '#hero', '#shuls'].map((sel) => document.querySelector(sel).getBoundingClientRect());
+  if (stack[1].top < stack[0].bottom - 0.75 || stack[2].top < stack[1].bottom - 0.75) problems.push('left column: clock / UP NEXT / shul card overlap or out of order');
+  // Shul cards: nothing spills or is cut off; a minyan's name never collides with its time.
+  for (const card of document.querySelectorAll('.shul-card')) {
+    if (!visible(card)) continue;
+    const cr = card.getBoundingClientRect();
+    if (card.scrollHeight > card.clientHeight + 1 || card.scrollWidth > card.clientWidth + 1) problems.push(`#${card.id} content cut off`);
+    for (const el of card.querySelectorAll('.shul-head > *, .shul-msg > *, .mi')) {
+      if (visible(el) && !within(el.getBoundingClientRect(), cr)) problems.push(`${label(el)} spills out of #${card.id}`);
+    }
+    for (const mi of card.querySelectorAll('.mi')) {
+      if (!visible(mi)) continue;
+      const mr = mi.getBoundingClientRect();
+      for (const el of mi.querySelectorAll('.mi-label, .mi-tag, .mi-cd, .mi-time')) {
+        if (visible(el) && !within(el.getBoundingClientRect(), mr)) problems.push(`#${card.id} "${mi.textContent}": ${el.className} spills out of its row`);
+      }
+      if (card.dataset.layout !== 'compact') {
+        const parts = [...mi.querySelectorAll('.mi-label, .mi-tag')].filter(visible).map((e) => e.getBoundingClientRect().right);
+        const cd = mi.querySelector('.mi-cd');
+        const right = (visible(cd) ? cd : mi.querySelector('.mi-time')).getBoundingClientRect().left;
+        if (Math.max(...parts) > right - 2) problems.push(`#${card.id} "${mi.textContent}": name overlaps time`);
+      }
+    }
+  }
+  for (const el of document.querySelectorAll('.shul-card .shul-head > *')) {
+    if (visible(el) && el.getBoundingClientRect().right > el.closest('.shul-card').getBoundingClientRect().right - 2) problems.push(`${label(el)} runs past the card edge`);
   }
 
   // Corner arc must not cover the countdown.
@@ -274,6 +304,52 @@ function animatedElements() {
   return bad;
 }
 
+/** Shul card readout. */
+function readShul(sel) {
+  const c = document.querySelector(sel);
+  const rows = [...c.querySelectorAll('.mi:not([hidden])')];
+  return {
+    hidden: c.hidden,
+    state: c.dataset.state,
+    layout: c.dataset.layout,
+    name: c.querySelector('.shul-name').textContent,
+    ctx: c.querySelector('.shul-ctx').textContent,
+    next: c.querySelector('.shul-next').textContent,
+    msg: c.querySelector('.shul-msg-title').textContent,
+    rows: rows.map((r) => ({
+      label: r.querySelector('.mi-label').textContent,
+      tag: r.querySelector('.mi-tag').textContent,
+      time: r.querySelector('.t-main').textContent + r.querySelector('.t-suf').textContent,
+      cd: r.querySelector('.mi-cd').textContent,
+      next: r.classList.contains('is-next'),
+    })),
+  };
+}
+
+/** The shul card has left its "Loading…" state. */
+const shulSettled = () => {
+  const c = document.querySelector('#shul-0');
+  return c.dataset.state !== 'msg' || !/Loading/.test(c.querySelector('.shul-msg-title').textContent);
+};
+
+/** Expanded shul card readout. */
+function readShulOverlay() {
+  const col = (id) => [...document.querySelectorAll(`#${id} li:not([hidden])`)].map((li) => `${li.querySelector('.sov-label').textContent} ${li.querySelector('.sov-time').textContent}`.trim());
+  const card = document.querySelector('.sov-card');
+  const r = card.getBoundingClientRect();
+  return {
+    open: !document.querySelector('#shul-overlay').hidden,
+    name: document.querySelector('#sov-name').textContent,
+    lt: document.querySelector('#sov-lt').textContent,
+    rt: document.querySelector('#sov-rt').textContent,
+    left: col('sov-left'),
+    right: col('sov-right'),
+    next: (document.querySelector('.sov-list li.is-next .sov-cd') || {}).textContent || '',
+    foot: document.querySelector('#sov-foot').textContent,
+    fits: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && card.scrollHeight <= card.clientHeight + 1 && card.scrollWidth <= card.clientWidth + 1,
+  };
+}
+
 async function verifyViewport(viewport) {
   const tag = `${viewport.width}x${viewport.height}`;
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), `zmanim-${tag}-`));
@@ -302,6 +378,7 @@ async function verifyViewport(viewport) {
     for (const [name, at] of MOMENTS) {
       await page.goto(`${URL_BASE}?at=${encodeURIComponent(at)}`, { waitUntil: 'load' });
       await page.waitForFunction(() => document.querySelector('#hero-time .t-main').textContent.length > 0);
+      await page.waitForFunction(shulSettled);
       const placements = variant === 'auto-12h' ? ['corner', 'background', 'off'] : ['corner'];
       for (const placement of placements) {
         await page.evaluate((p) => (document.documentElement.dataset.arc = p), placement);
@@ -327,12 +404,94 @@ async function verifyViewport(viewport) {
   const goAt = async (at) => {
     await page.goto(`${URL_BASE}?at=${encodeURIComponent(at)}`, { waitUntil: 'load' });
     await page.waitForFunction(() => document.querySelector('#hero-time .t-main').textContent.length > 0);
+    await page.waitForFunction(shulSettled);
     return page.evaluate(readBoard);
   };
 
+  // ---------------------------------------------------------------- shul davening times (Aish Kodesh)
+  let problems;
+  let b = await goAt('2026-12-13T08:00:00+02:00');
+  let sh = await page.evaluate(readShul, '#shul-0');
+  check(
+    `${tag} shul card under UP NEXT: Aish Kodesh, next 4 minyanim, next highlighted with "in 15m"`,
+    sh.state === 'ok' && sh.layout === 'list' && sh.name === 'Aish Kodesh' && sh.ctx === 'Vayigash week' &&
+      sh.rows.map((r) => r.time).join() === '8:15AM,1:20PM,4:30PM,5:10PM' && sh.rows[0].next && sh.rows[0].cd === 'in 15m' && sh.rows[0].label === 'Shacharit',
+    JSON.stringify(sh.rows),
+  );
+  await page.screenshot({ path: path.join(OUT, `${tag}-shul-weekday.png`) });
+  b = await goAt('2026-12-13T21:20:00+02:00');
+  sh = await page.evaluate(readShul, '#shul-0');
+  check(`${tag} shul card after the last Maariv rolls to tomorrow (Netz minyan 6:00, Mon 6:50)`, sh.rows.map((r) => r.time).join() === '6:00AM,6:50AM,8:15AM,1:20PM' && sh.rows.every((r) => r.tag === 'Tomorrow') && sh.rows[0].cd === 'in 8h 40m', JSON.stringify(sh.rows));
+
+  b = await goAt('2026-12-18T15:50:00+02:00');
+  sh = await page.evaluate(readShul, '#shul-0');
+  problems = await page.evaluate(auditLayout);
+  check(
+    `${tag} Erev Shabbat: 16 zmanim + shul card with Kabbalat Shabbat and every Shabbat minyan, no overflow`,
+    b.rows === 16 && sh.layout === 'grid' && sh.ctx === 'Shabbat Vayigash' && sh.next === 'in 35m' &&
+      sh.rows.map((r) => `${r.label} ${r.time}`).join() === 'Kabbalat Shabbat 4:25PM,Netz 5:45AM,Shacharit 8:15AM,Mincha Gedola 1:20PM,Mincha 3:50PM,Maariv 5:20PM,Maariv R"T 5:55PM' &&
+      sh.rows[0].next && problems.length === 0,
+    `${b.rows} rows; ${JSON.stringify(sh.rows.map((r) => r.label + ' ' + r.time))}; ${problems.slice(0, 3).join('; ')}`,
+  );
+  await page.screenshot({ path: path.join(OUT, `${tag}-shul-erev-shabbat.png`) });
+  b = await goAt('2026-12-19T10:00:00+02:00');
+  sh = await page.evaluate(readShul, '#shul-0');
+  check(`${tag} Shabbat morning: same Shabbat card, Mincha Gedola next`, sh.layout === 'grid' && sh.rows.find((r) => r.next)?.label === 'Mincha Gedola', JSON.stringify(sh.rows));
+  b = await goAt('2026-12-20T05:30:00+02:00');
+  sh = await page.evaluate(readShul, '#shul-0');
+  check(`${tag} Asara B'Tevet morning: fast-day minyanim (Netz 6:04, 6:40, 8:15, Mincha Gedola 1:20)`, sh.ctx === "Asara B'Tevet · Fast" && sh.rows.map((r) => r.time).join() === '6:04AM,6:40AM,8:15AM,1:20PM', `${sh.ctx} ${JSON.stringify(sh.rows)}`);
+  b = await goAt('2026-12-20T12:00:00+02:00');
+  sh = await page.evaluate(readShul, '#shul-0');
+  check(`${tag} Asara B'Tevet afternoon: Mincha Gedola 1:20, Mincha 4:10, then Maariv`, sh.rows.map((r) => `${r.label} ${r.time}`).join() === 'Mincha Gedola 1:20PM,Mincha 4:10PM,Maariv 5:10PM,Maariv 7:30PM', JSON.stringify(sh.rows));
+  await page.screenshot({ path: path.join(OUT, `${tag}-shul-asara-btevet.png`) });
+  b = await goAt('2027-02-27T12:00:00+02:00');
+  sh = await page.evaluate(readShul, '#shul-0');
+  check(`${tag} Ki Tisa: the suspect 14:45 shows "check", never as next`, sh.rows.some((r) => r.label === 'Mincha' && r.time === 'check') && sh.rows.find((r) => r.next)?.label === 'Mincha Gedola', JSON.stringify(sh.rows));
+  b = await goAt('2027-03-01T09:00:00+02:00');
+  sh = await page.evaluate(readShul, '#shul-0');
+  problems = await page.evaluate(auditLayout);
+  check(`${tag} after Feb 27, 2027: calm "Schedule out of date"`, sh.state === 'msg' && sh.msg === 'Schedule out of date' && problems.length === 0, `${sh.msg} ${problems.join('; ')}`);
+
+  // Tap → expanded card: all of today + this Shabbat, footer "Updated …", ~18 s auto-dismiss.
+  b = await goAt('2026-12-13T08:00:00+02:00');
+  const ts0 = Date.now();
+  await page.click('#shul-0');
+  await page.waitForSelector('#shul-overlay:not([hidden])', { timeout: 1000 });
+  let so = await page.evaluate(readShulOverlay);
+  check(
+    `${tag} shul tap opens every minyan today + this Shabbat, fits on screen`,
+    so.name === 'Aish Kodesh' && so.lt === 'Today · Sunday · Vayigash' && so.left.length === 8 && so.rt === 'This Shabbat · Vayigash' && so.right.length === 7 && so.next === 'in 15m' && so.fits,
+    JSON.stringify(so),
+  );
+  check(`${tag} expanded shul card shows a subtle "Updated <date>" footer`, /^Updated \d{1,2} [A-Z][a-z]{2} \d{4} · /.test(so.foot), so.foot);
+  await page.screenshot({ path: path.join(OUT, `${tag}-shul-overlay.png`) });
+  await page.waitForTimeout(Math.max(0, 16500 - (Date.now() - ts0)));
+  check(`${tag} expanded shul card still open at 16.5 s`, await page.isVisible('#shul-overlay'));
+  await page.waitForSelector('#shul-overlay', { state: 'hidden', timeout: 3500 });
+  const sElapsed = (Date.now() - ts0) / 1000;
+  check(`${tag} expanded shul card auto-dismisses after ~18 s`, sElapsed >= 17.9 && sElapsed <= 19.5, `${sElapsed.toFixed(2)} s`);
+  await page.click('#shul-0');
+  await page.waitForSelector('#shul-overlay:not([hidden])', { timeout: 1000 });
+  await page.click('.sov-card');
+  const stillOpen = await page.isVisible('#shul-overlay');
+  await page.click('#sov-close');
+  await page.waitForSelector('#shul-overlay', { state: 'hidden', timeout: 1000 });
+  await page.click('#shul-0');
+  await page.waitForSelector('#shul-overlay:not([hidden])', { timeout: 1000 });
+  await page.mouse.click(5, 5);
+  await page.waitForSelector('#shul-overlay', { state: 'hidden', timeout: 1000 });
+  check(`${tag} expanded shul card: tap inside keeps it, close button and tap outside dismiss`, stillOpen);
+  b = await goAt('2026-12-18T15:50:00+02:00');
+  await page.click('#shul-0');
+  await page.waitForSelector('#shul-overlay:not([hidden])', { timeout: 1000 });
+  so = await page.evaluate(readShulOverlay);
+  check(`${tag} expanded shul card on Friday fits, Kabbalat Shabbat listed once`, so.fits && so.left.length === 5 && so.right.length === 6 && !so.right.some((r) => r.startsWith('Kabbalat')), JSON.stringify(so));
+  await page.screenshot({ path: path.join(OUT, `${tag}-shul-overlay-friday.png`) });
+  await page.click('#sov-close');
+
   // ---------------------------------------------------------------- night zmanim (defaults ON)
-  let b = await goAt('2026-12-18T15:50:00+02:00');
-  let problems = await page.evaluate(auditLayout);
+  b = await goAt('2026-12-18T15:50:00+02:00');
+  problems = await page.evaluate(auditLayout);
   check(
     `${tag} Erev Shabbat with Rabbeinu Tam + Chatzot HaLayla: 16 rows, zero overflow/clipping`,
     b.rows === 16 && b.ids.slice(-2).join() === 'tzeitRT,chatzotLayla' && problems.length === 0,
@@ -434,7 +593,28 @@ async function verifyViewport(viewport) {
   await page.click('[data-setting="timeFormat"] [data-value="12h"]');
   const t12 = await page.textContent('.row[data-id="tzeit"] .t-main');
   check(`${tag} 12h/24h setting re-renders times`, /^1\d:\d\d$/.test(t24) && /^\d:\d\d$/.test(t12), `${t24} / ${t12}`);
+  // Shul display: 2 Shuls → two compact cards; with one shul in the index the second is a placeholder.
+  check(`${tag} settings: "Shul display" 1 Shul by default`, await page.isVisible('[data-setting="shulMode"] [data-value="1"][aria-pressed="true"]'));
+  await page.click('[data-setting="shulMode"] [data-value="2"]');
   await page.click('#settings-done');
+  {
+    const two = await page.evaluate(() => ({ mode: document.querySelector('#shuls').dataset.mode, a: document.querySelector('#shul-0').dataset.layout }));
+    const s0 = await page.evaluate(readShul, '#shul-0');
+    const s1 = await page.evaluate(readShul, '#shul-1');
+    const twoProblems = await page.evaluate(auditLayout);
+    check(
+      `${tag} 2 Shuls: compact card (next 2) + "Second shul slot ready", no overflow`,
+      two.mode === '2' && s0.layout === 'compact' && s0.rows.length === 2 && !s1.hidden && s1.state === 'placeholder' && s1.msg === 'Second shul slot ready' && twoProblems.length === 0,
+      `${JSON.stringify(two)} ${s0.rows.length} rows, slot 2 "${s1.msg}"; ${twoProblems.slice(0, 3).join('; ')}`,
+    );
+    await page.screenshot({ path: path.join(OUT, `${tag}-shul-2-mode-placeholder.png`) });
+    await page.click('#shul-1');
+    check(`${tag} 2 Shuls: the empty slot is not tappable`, !(await page.isVisible('#shul-overlay')));
+  }
+  await page.click('#settings-btn');
+  await page.click('[data-setting="shulMode"] [data-value="1"]');
+  await page.click('#settings-done');
+  check(`${tag} back to 1 Shul: second card hidden`, await page.evaluate(() => document.querySelector('#shul-1').hidden && document.querySelector('#shuls').dataset.mode === '1'));
 
   // ---------------------------------------------------------------- location: New York
   await page.click('#settings-btn');
@@ -566,6 +746,43 @@ async function verifyViewport(viewport) {
     await denyCtx.br.close();
   }
 
+  // Two shuls (test fixture: a fictional second shul) side by side, each tappable on its own.
+  {
+    const fx = path.join(ROOT, 'tests', 'fixtures', 'shuls-two');
+    const br = await chromium.launch();
+    const c = await br.newContext({ viewport, deviceScaleFactor: 1, serviceWorkers: 'block' });
+    await mockNetwork(c, []);
+    await c.route('**/shuls/index.json', (r) => r.fulfill({ contentType: 'application/json', body: fs.readFileSync(path.join(fx, 'index.json'), 'utf8') }));
+    await c.route('**/shuls/fixture-shul.json', (r) => r.fulfill({ contentType: 'application/json', body: fs.readFileSync(path.join(fx, 'fixture-shul.json'), 'utf8') }));
+    const tp = await c.newPage();
+    const fxErrors = [];
+    trackConsole(tp, fxErrors);
+    await tp.addInitScript((k) => localStorage.setItem(k, JSON.stringify({ shulMode: '2' })), SETTINGS_KEY);
+    for (const [name, at] of [['weekday', '2026-12-13T08:00:00+02:00'], ['erev-shabbat', '2026-12-18T15:50:00+02:00']]) {
+      await tp.goto(`${URL_BASE}?at=${encodeURIComponent(at)}`, { waitUntil: 'load' });
+      await tp.waitForFunction(() => document.querySelector('#shul-1').dataset.state === 'ok');
+      const a = await tp.evaluate(readShul, '#shul-0');
+      const f = await tp.evaluate(readShul, '#shul-1');
+      const fxProblems = await tp.evaluate(auditLayout);
+      check(
+        `${tag} 2 Shuls fixture (${name}): Aish Kodesh + Fixture Shul side by side, next 1–2 each, no overflow`,
+        a.name === 'Aish Kodesh' && f.name === 'Fixture Shul' && a.layout === 'compact' && f.layout === 'compact' && a.rows.length === 2 && f.rows.length === 2 && a.rows[0].next && f.rows[0].next && fxProblems.length === 0,
+        `${JSON.stringify(a.rows)} | ${JSON.stringify(f.rows)}; ${fxProblems.slice(0, 3).join('; ')}`,
+      );
+      await tp.screenshot({ path: path.join(OUT, `${tag}-shul-2-mode-${name}.png`) });
+    }
+    await tp.click('#shul-1');
+    await tp.waitForSelector('#shul-overlay:not([hidden])', { timeout: 1000 });
+    const fo = await tp.evaluate(readShulOverlay);
+    await tp.click('#sov-close');
+    await tp.click('#shul-0');
+    await tp.waitForSelector('#shul-overlay:not([hidden])', { timeout: 1000 });
+    const ao = await tp.evaluate(readShulOverlay);
+    check(`${tag} 2 Shuls fixture: each card opens its own shul`, fo.name === 'Fixture Shul' && fo.fits && ao.name === 'Aish Kodesh' && ao.fits, `${fo.name} / ${ao.name}`);
+    check(`${tag} 2 Shuls fixture: zero console errors`, fxErrors.filter((e) => !/open-meteo/i.test(e)).length === 0, fxErrors.join(' | '));
+    await br.close();
+  }
+
   check(
     `${tag} online session console clean`,
     onlineErrors.filter((e) => !/open-meteo/i.test(e)).length === 0,
@@ -660,6 +877,18 @@ async function verifyViewport(viewport) {
     `${off2.filled}/${off2.rows} | ${off2.heb} | ${off2.greg}`,
   );
   check(`${tag} offline reload: still zero console errors, nothing from the network`, offlineErrors.length === 0 && leaked.length === 0, [...offlineErrors, ...leaked].join(' | '));
+
+  // Shul times come from the SW cache too (cold offline reload at a known moment).
+  await page.goto(`${URL_BASE}?at=${encodeURIComponent('2026-12-13T08:00:00+02:00')}`, { waitUntil: 'load' });
+  await waitRows();
+  await page.waitForFunction(shulSettled);
+  const offShul = await page.evaluate(readShul, '#shul-0');
+  check(
+    `${tag} offline reload: shul card renders from the cached JSON`,
+    offShul.state === 'ok' && offShul.name === 'Aish Kodesh' && offShul.rows.length === 4 && offShul.rows[0].time === '8:15AM' && leaked.length === 0 && offlineErrors.length === 0,
+    `${offShul.state} ${offShul.msg} ${JSON.stringify(offShul.rows)} ${[...offlineErrors, ...leaked].join(' | ')}`,
+  );
+  await page.screenshot({ path: path.join(OUT, `${tag}-offline-shul.png`) });
   await ctx.close();
   fs.rmSync(userDataDir, { recursive: true, force: true });
 }

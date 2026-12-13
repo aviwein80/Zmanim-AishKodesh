@@ -8,8 +8,8 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
-    <meta name="description" content="Offline zmanim board — Bet Shemesh by default, any city worldwide" />
-    <title>Zmanim Board</title>
+    <meta name="description" content="Aish Kodesh Zmanim Board — offline zmanim and Aish Kodesh (Ramat Bet Shemesh) davening times" />
+    <title>Aish Kodesh Zmanim Board</title>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
@@ -61,17 +61,13 @@
           <section class="hero" id="hero" role="button" tabindex="0" aria-label="Up next">
             <div class="hero-eyebrow">
               <span class="badge">Up next</span><span class="pill" id="hero-tomorrow" hidden>Tomorrow</span>
+              <span class="hero-he" id="hero-he" dir="rtl" lang="he"></span>
             </div>
-            <div class="hero-title">
-              <div class="hero-name"><span id="hero-name"></span> <span class="q" id="hero-q"></span></div>
-              <div class="hero-he" id="hero-he" dir="rtl" lang="he"></div>
-            </div>
-            <div class="hero-main">
-              <div class="hero-time" id="hero-time"><span class="t-main"></span><span class="t-suf"></span></div>
-              <div class="hero-alt" id="hero-alt" hidden><span class="alt-l"></span> — <span class="t-main"></span><span class="t-suf"></span></div>
-            </div>
+            <div class="hero-name"><span id="hero-name"></span> <span class="q" id="hero-q"></span></div>
             <div class="hero-foot">
               <div class="hero-cdwrap">
+                <div class="hero-time" id="hero-time"><span class="t-main"></span><span class="t-suf"></span></div>
+                <div class="hero-alt" id="hero-alt" hidden><span class="alt-l"></span> — <span class="t-main"></span><span class="t-suf"></span></div>
                 <div class="hero-bar" aria-hidden="true"><div class="hero-bar-fill" id="hero-bar"></div></div>
                 <div class="hero-countdown"><span class="lbl">in</span> <span id="hero-cd"></span></div>
               </div>
@@ -125,6 +121,19 @@
               </svg>
             </div>
           </section>
+          <!-- Shul davening times: one full-width card, or two side by side (Settings → Shul display). -->
+          <section class="shuls" id="shuls" data-mode="1" aria-label="Shul davening times">
+            <div class="shul-card" id="shul-0" data-slot="0" data-state="msg" role="button" tabindex="0">
+              <div class="shul-head"><span class="shul-name"></span><span class="shul-he" dir="rtl" lang="he"></span><span class="shul-ctx"></span><span class="shul-next"></span></div>
+              <ol class="shul-items"></ol>
+              <div class="shul-msg"><span class="shul-msg-title">Loading shul times…</span><span class="shul-msg-sub"></span></div>
+            </div>
+            <div class="shul-card" id="shul-1" data-slot="1" data-state="msg" role="button" tabindex="0" hidden>
+              <div class="shul-head"><span class="shul-name"></span><span class="shul-he" dir="rtl" lang="he"></span><span class="shul-ctx"></span><span class="shul-next"></span></div>
+              <ol class="shul-items"></ol>
+              <div class="shul-msg"><span class="shul-msg-title">Loading shul times…</span><span class="shul-msg-sub"></span></div>
+            </div>
+          </section>
         </div>
 
         <ol class="list" id="list" aria-label="Today's zmanim"></ol>
@@ -140,6 +149,22 @@
         <div class="ov-alt" id="ov-alt" hidden><span class="alt-l"></span> — <span class="t-main"></span><span class="t-suf"></span></div>
         <div class="ov-rel"><span class="ov-rel-label" id="ov-rel-label"></span> <span class="ov-rel-val" id="ov-rel"></span></div>
         <div class="ov-hint">Tap anywhere to close</div>
+      </div>
+    </div>
+
+    <!-- Tap a shul card: all of today's minyanim + this Shabbat's, closes itself after ~18 s. -->
+    <div class="overlay shul-ov" id="shul-overlay" hidden>
+      <div class="card sov-card" role="dialog" aria-label="Shul davening times" aria-live="polite">
+        <div class="sov-head">
+          <div class="sov-title"><span class="sov-name" id="sov-name"></span><span class="sov-he" id="sov-he" dir="rtl" lang="he"></span><span class="sov-city" id="sov-city"></span></div>
+          <button class="sov-close" id="sov-close" type="button" aria-label="Close">✕</button>
+        </div>
+        <div class="sov-cols">
+          <section class="sov-col"><h3 class="sov-ct" id="sov-lt"></h3><ol class="sov-list" id="sov-left"></ol><p class="sov-empty" id="sov-lmsg" hidden></p></section>
+          <section class="sov-col"><h3 class="sov-ct" id="sov-rt"></h3><ol class="sov-list" id="sov-right"></ol><p class="sov-empty" id="sov-rmsg" hidden></p></section>
+        </div>
+        <p class="sov-notes" id="sov-notes"></p>
+        <div class="sov-foot" id="sov-foot"></div>
       </div>
     </div>
 
@@ -186,6 +211,12 @@
               <span>Sun &amp; Moon arc</span>
               <div class="seg" data-setting="arc">
                 <button type="button" data-value="corner">Corner</button><button type="button" data-value="background">Behind</button><button type="button" data-value="off">Off</button>
+              </div>
+            </div>
+            <div class="set-row">
+              <span>Shul display</span>
+              <div class="seg" data-setting="shulMode">
+                <button type="button" data-value="1">1 Shul</button><button type="button" data-value="2">2 Shuls</button>
               </div>
             </div>
             <div class="set-row">

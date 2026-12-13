@@ -2,12 +2,15 @@ import './polyfills'; // must stay first: patches built-ins before @hebcal/core 
 import './style.css';
 import { arcProgress } from './arc';
 import { EMPTY_HEADER, getHeaderInfo, type HeaderInfo } from './calendar';
-import { DAILY_RELOAD_HOUR, DAILY_RELOAD_MIN_UPTIME_MS, OVERLAY_MS, SETTINGS_IDLE_MS } from './config';
+import { DAILY_RELOAD_HOUR, DAILY_RELOAD_MIN_UPTIME_MS, OVERLAY_MS, SETTINGS_IDLE_MS, SHUL_OVERLAY_MS } from './config';
 import { PRESETS, loadLocation, saveLocation, toLocation, type BoardLocation } from './location';
 import { LocationLookup, LookupError, type SearchResult } from './lookup';
 import { loadSettings, parseSettings, saveSettings, withSetting, type Settings } from './settings';
 import { phaseTheme, skyPhase } from './sky';
 import { registerServiceWorker } from './sw-register';
+import { getShulCard, getShulOverlay } from './shul';
+import { ShulService } from './shul-service';
+import { ShulUI, type ShulCardState } from './shul-ui';
 import { setBoardTimeZone, zonedParts } from './time';
 import { BoardUI } from './ui';
 import { WakeLockKeeper } from './wakelock';
@@ -36,6 +39,9 @@ setBoardTimeZone(place.tzid); // every displayed time follows the chosen city, n
 const nightOpts = (s: Settings) => ({ rabbeinuTam: s.rabbeinuTam, chatzotLayla: s.chatzotLayla });
 const cache = new DayCache(settings.candleMins, makePlace(place), nightOpts(settings));
 const ui = new BoardUI();
+const shulUi = new ShulUI();
+// Shul schedules (public/shuls/*.json, precached by the SW): re-render once they arrive.
+const shuls = new ShulService(import.meta.env.BASE_URL, () => forceRefresh());
 const wakeLock = new WakeLockKeeper();
 // Weather age is measured in real time (not the simulated `?at=` clock).
 const weather = new WeatherService(place, (w) => ui.renderWeather(w, Date.now()));
@@ -50,6 +56,7 @@ let headerKey = '';
 let tickTimer: ReturnType<typeof setTimeout> | undefined;
 let overlayTimer: ReturnType<typeof setTimeout> | undefined;
 let settingsTimer: ReturnType<typeof setTimeout> | undefined;
+let shulOverlayTimer: ReturnType<typeof setTimeout> | undefined;
 
 // ---------------------------------------------------------------------------
 // Rendering
@@ -93,9 +100,46 @@ function refresh(now: number): void {
   wakeLock.ensure();
 
   // Next full refresh: the next minute boundary, the next zman, or the next Netz/Shkiah —
-  // whichever comes first.
+  // whichever comes first. (Minyan times are whole minutes, so minute boundaries cover them.)
   const nextMinute = now - (now % 60_000) + 60_000;
   nextRefreshAt = Math.min(nextMinute, s.next.time, win.end);
+
+  // Last, and fail-soft: a shul-schedule problem must never stop the zmanim above.
+  try {
+    renderShuls(now);
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+/** Shul card(s): 1 Shul = next 4 minyanim / the whole Shabbat; 2 Shuls = next 2 each. */
+function renderShuls(now: number): void {
+  const fmt = settings.timeFormat;
+  const two = settings.shulMode === '2';
+  shulUi.setMode(settings.shulMode);
+  for (let i = 0; i < (two ? 2 : 1); i++) {
+    const slot = shuls.slot(i);
+    let state: ShulCardState;
+    if (slot.status === 'ready') {
+      state = { kind: 'view', schedule: slot.cache.schedule, view: getShulCard(slot.cache, now, two ? 2 : 4, !two) };
+    } else if (slot.status === 'empty') {
+      state = i === 0 ? { kind: 'msg', name: '', title: 'No shul schedule', sub: 'shuls/index.json lists no shuls.' } : { kind: 'placeholder' };
+    } else if (slot.status === 'loading') {
+      state = { kind: 'msg', name: '', title: 'Loading shul times…', sub: '' };
+    } else {
+      state = {
+        kind: 'msg',
+        name: '',
+        title: 'Shul times unavailable',
+        sub: navigator.onLine ? 'Trying again shortly.' : 'Offline — they load when the connection is back.',
+      };
+    }
+    shulUi.renderCard(i, state, now, fmt, two);
+  }
+  if (shulUi.overlaySlot >= 0) {
+    const slot = shuls.slot(shulUi.overlaySlot);
+    if (slot.status === 'ready') shulUi.renderOverlay(slot.cache.schedule, getShulOverlay(slot.cache, now), now, fmt);
+  }
 }
 
 /**
@@ -103,7 +147,7 @@ function refresh(now: number): void {
  * when a service worker controls the page (so the reload is served from cache, even offline).
  */
 function maybeDailyReload(now: number): void {
-  if (clockOffset !== 0 || ui.overlayZman) return;
+  if (clockOffset !== 0 || ui.overlayZman || shulUi.overlaySlot >= 0) return;
   if (Date.now() - startedAt < DAILY_RELOAD_MIN_UPTIME_MS) return;
   if (zonedParts(now).hour !== DAILY_RELOAD_HOUR) return;
   if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) return;
@@ -155,6 +199,7 @@ function openOverlayFor(id: string | null): void {
   if (!state || !id) return;
   const z = state.shown.zmanim.find((zm) => zm.id === id);
   if (!z) return;
+  closeShulOverlay();
   ui.openOverlay(z, state.isTomorrow, clock(), settings.timeFormat);
   clearTimeout(overlayTimer);
   overlayTimer = setTimeout(closeOverlay, OVERLAY_MS);
@@ -164,6 +209,24 @@ function closeOverlay(): void {
   clearTimeout(overlayTimer);
   overlayTimer = undefined;
   ui.closeOverlay();
+}
+
+/** Tap a shul card: today's minyanim + this Shabbat's, enlarged; closes itself after ~18 s. */
+function openShulOverlay(slotIndex: number | null): void {
+  if (slotIndex === null) return;
+  const slot = shuls.slot(slotIndex);
+  if (slot.status !== 'ready') return;
+  closeOverlay();
+  const now = clock();
+  shulUi.openOverlay(slotIndex, slot.cache.schedule, getShulOverlay(slot.cache, now), now, settings.timeFormat);
+  clearTimeout(shulOverlayTimer);
+  shulOverlayTimer = setTimeout(closeShulOverlay, SHUL_OVERLAY_MS);
+}
+
+function closeShulOverlay(): void {
+  clearTimeout(shulOverlayTimer);
+  shulOverlayTimer = undefined;
+  shulUi.closeOverlay();
 }
 
 // ---------------------------------------------------------------------------
@@ -256,6 +319,7 @@ function armSettingsTimer(): void {
 
 function openSettings(): void {
   closeOverlay();
+  closeShulOverlay();
   ui.renderLocation(place);
   ui.setLocationMessage('');
   ui.renderSettings(settings, settingsStatus());
@@ -278,6 +342,11 @@ function closeSettings(): void {
 ui.list.addEventListener('click', (e) => openOverlayFor(ui.rowIdFromEvent(e.target)));
 ui.hero.addEventListener('click', () => openOverlayFor(state?.next.id ?? null));
 ui.overlay.addEventListener('click', closeOverlay);
+shulUi.shuls.addEventListener('click', (e) => openShulOverlay(shulUi.slotFromEvent(e.target)));
+// The expanded shul card stays open while read; a tap outside it (or ✕) closes it.
+shulUi.overlay.addEventListener('click', (e) => {
+  if (e.target === shulUi.overlay || (e.target instanceof Element && e.target.closest('#sov-close'))) closeShulOverlay();
+});
 ui.settingsBtn.addEventListener('click', (e) => {
   e.stopPropagation();
   openSettings();
@@ -326,11 +395,13 @@ ui.locInput.addEventListener('input', armSettingsTimer);
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     closeOverlay();
+    closeShulOverlay();
     closeSettings();
   } else if (e.key === 'Enter' || e.key === ' ') {
     const el = document.activeElement;
     if (el === ui.hero) openOverlayFor(state?.next.id ?? null);
     else if (el instanceof HTMLElement && el.classList.contains('row')) openOverlayFor(el.dataset.id ?? null);
+    else if (el instanceof HTMLElement && el.classList.contains('shul-card')) openShulOverlay(shulUi.slotFromEvent(el));
   }
 });
 document.addEventListener('visibilitychange', () => {
@@ -343,6 +414,7 @@ document.addEventListener('visibilitychange', () => {
 ui.setArcPlacement(settings.arc);
 ui.renderLocation(place);
 forceRefresh();
+shuls.start();
 weather.start();
 wakeLock.start();
 registerServiceWorker();

@@ -3,6 +3,8 @@ import { CANDLE_OPTIONS, type CandleMins } from './zmanim';
 
 export type ThemeSetting = 'auto' | 'light' | 'dark';
 export type ArcPlacement = 'corner' | 'background' | 'off';
+/** Shul davening card(s): one full-width card, or two compact side-by-side cards. */
+export type ShulMode = '1' | '2';
 
 export interface Settings {
   theme: ThemeSetting;
@@ -14,6 +16,7 @@ export interface Settings {
   rabbeinuTam: boolean;
   /** Chatzot HaLayla row */
   chatzotLayla: boolean;
+  shulMode: ShulMode;
 }
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
@@ -23,13 +26,15 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   arc: 'corner',
   rabbeinuTam: true,
   chatzotLayla: true,
+  shulMode: '1',
 };
 
-const KEY = 'zmanim-board:settings:v1';
+const KEY = 'aishkodesh-board:settings:v1';
 
 const THEMES: readonly ThemeSetting[] = ['auto', 'light', 'dark'];
 const FORMATS: readonly TimeFormat[] = ['12h', '24h'];
 const ARCS: readonly ArcPlacement[] = ['corner', 'background', 'off'];
+const SHUL_MODES: readonly ShulMode[] = ['1', '2'];
 
 function pick<T>(allowed: readonly T[], value: unknown, fallback: T): T {
   return allowed.includes(value as T) ? (value as T) : fallback;
@@ -52,6 +57,7 @@ export function parseSettings(raw: unknown): Settings {
     arc: pick(ARCS, o.arc, DEFAULT_SETTINGS.arc),
     rabbeinuTam: flag(o.rabbeinuTam, DEFAULT_SETTINGS.rabbeinuTam),
     chatzotLayla: flag(o.chatzotLayla, DEFAULT_SETTINGS.chatzotLayla),
+    shulMode: pick(SHUL_MODES, o.shulMode === undefined ? undefined : String(o.shulMode), DEFAULT_SETTINGS.shulMode),
   };
 }
 

@@ -32,6 +32,10 @@
   --card-accent: #9a4300;
   --scrim: rgba(40, 28, 16, 0.62);
   --bar-track: rgba(154, 67, 0, 0.16);
+  /* Shul card: a cool teal accent, so minyanim never read as the warm UP NEXT zman */
+  --shul: #1d5f78;
+  --shul-next-bg: #1d5f78;
+  --shul-next-ink: #ffffff;
   --wx-cloud: #e6ebf1;
   --wx-cloud2: #c9d2dd;
   --wx-edge: #7d8b9c;
@@ -62,6 +66,9 @@
   --card-accent: #ffd27a;
   --scrim: rgba(0, 0, 0, 0.72);
   --bar-track: rgba(235, 187, 104, 0.16);
+  --shul: #7fc3dc;
+  --shul-next-bg: #173246;
+  --shul-next-ink: #d6eef8;
   --wx-cloud: #d4dce6;
   --wx-cloud2: #9aa7b6;
   --wx-edge: #6c7a8c;
@@ -301,9 +308,9 @@ body {
 /* The live clock: the biggest, boldest thing on the board, in plain ink, no card. */
 .now {
   flex: none;
-  padding: 0 0 0.45rem 0.35rem;
-  font-size: 13.5vw;
-  font-size: min(7.8rem, 13.5vw);
+  padding: 0 0 0.3rem 0.3rem;
+  font-size: 11vw;
+  font-size: min(6.3rem, 11vw);
   font-weight: 800;
   line-height: 0.98;
   letter-spacing: -0.03em;
@@ -320,17 +327,15 @@ body {
   color: var(--muted);
 }
 
-/* ---------------------------------------------------------------- UP NEXT card */
+/* ---------------------------------------------------------------- UP NEXT card (compact) */
 .hero {
   position: relative;
   isolation: isolate;
-  flex: 1 1 auto;
+  flex: none;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
   min-width: 0;
-  min-height: 0;
-  padding: 0.6rem 0.9rem 0.6rem 1.1rem;
+  padding: 0.42rem 0.8rem 0.45rem 1rem;
   background: var(--upnext-bg);
   border: 1px solid var(--upnext-line);
   border-radius: 0.9rem;
@@ -343,56 +348,58 @@ body {
 .hero-eyebrow {
   display: flex;
   align-items: center;
-  font-size: 0.85rem;
+  font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   line-height: 1.2;
+  white-space: nowrap;
 }
 
 .badge {
-  padding: 0.14rem 0.6rem;
+  padding: 0.12rem 0.55rem;
   border-radius: 0.35rem;
   background: var(--accent);
   color: var(--accent-ink);
 }
 
 .pill {
-  padding: 0.14rem 0.6rem;
+  padding: 0.12rem 0.55rem;
   border: 1px solid var(--accent);
   border-radius: 99px;
   color: var(--accent);
   letter-spacing: 0.08em;
 }
 
-.hero-title {
-  margin-top: 0.3rem;
-}
-
-.hero-name {
-  font-size: 1.6rem;
-  font-weight: 700;
-  line-height: 1.1;
-}
-
-.hero-name .q {
-  font-size: 0.62em;
+/* Hebrew name on the eyebrow line, right-aligned. */
+.hero-eyebrow .hero-he {
+  margin-left: auto;
+  padding-left: 0.6rem;
+  font-size: 1.2em;
   font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--muted);
-  white-space: nowrap;
-}
-
-.hero-he {
-  margin-top: 0.1rem;
-  font-size: 1.1rem;
-  color: var(--muted);
-  text-align: left;
   unicode-bidi: isolate;
 }
 
+.hero-name {
+  margin-top: 0.22rem;
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1.12;
+  white-space: nowrap;
+}
+
+.hero-name .q {
+  font-size: 0.66em;
+  font-weight: 650;
+  color: var(--muted);
+}
+
 .hero-time {
-  font-size: 8vw;
-  font-size: min(4.5rem, 8vw);
+  font-size: 5.8vw;
+  font-size: min(3.3rem, 5.8vw);
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.02em;
@@ -402,7 +409,7 @@ body {
 }
 
 .hero-time .t-suf {
-  font-size: 0.34em;
+  font-size: 0.36em;
   margin-left: 0.15em;
   letter-spacing: 0;
   font-weight: 700;
@@ -410,8 +417,8 @@ body {
 
 /* Secondary opinion under the big time (MGA 72 min). */
 .hero-alt {
-  margin-top: 0.15rem;
-  font-size: 1.05rem;
+  margin-top: 0.1rem;
+  font-size: 0.92rem;
   font-weight: 650;
   line-height: 1.15;
   color: var(--muted);
@@ -425,11 +432,12 @@ body {
   font-size: 0.75em;
 }
 
+/* Time / bar / countdown on the left, the arc in the corner. */
 .hero-foot {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  min-height: 2.3rem;
+  margin-top: 0.2rem;
 }
 
 .hero-cdwrap {
@@ -439,8 +447,8 @@ body {
 
 /* Previous zman → next zman. Scaled by transform once a second; no transition. */
 .hero-bar {
-  height: 0.42rem;
-  margin: 0 0 0.45rem;
+  height: 0.38rem;
+  margin: 0.32rem 0 0.28rem;
   border-radius: 99px;
   background: var(--bar-track);
   overflow: hidden;
@@ -456,7 +464,7 @@ body {
 }
 
 .hero-countdown {
-  font-size: 1.85rem;
+  font-size: 1.45rem;
   font-weight: 700;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
@@ -479,8 +487,8 @@ body {
 }
 
 :root[data-arc='corner'] .arc {
-  width: 10rem;
-  height: 6.1rem; /* 10rem × 122/200 */
+  width: 8.2rem;
+  height: 5rem; /* 8.2rem × 122/200 */
 }
 
 :root[data-arc='background'] .arc {
@@ -563,7 +571,7 @@ body {
 
 .arc-label {
   font-family: var(--font);
-  font-size: 14px;
+  font-size: 17px; /* SVG units: the corner arc is drawn at ~0.6× */
   font-weight: 600;
   fill: var(--muted);
   font-variant-numeric: tabular-nums;
@@ -572,6 +580,277 @@ body {
 .hero-eyebrow > * + *,
 .hero-foot > * + * {
   margin-left: 0.6rem;
+}
+
+/* ---------------------------------------------------------------- shul davening card(s) */
+.shuls {
+  flex: 1 1 auto;
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  margin-top: 0.42rem;
+}
+
+.shuls > * + * {
+  margin-left: 0.45rem;
+}
+
+.shul-card {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 0.35rem 0.6rem 0.4rem 0.85rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  box-shadow: inset 5px 0 0 var(--shul);
+  overflow: hidden;
+  cursor: pointer;
+  outline: none;
+}
+
+.shul-card:focus-visible {
+  box-shadow: inset 5px 0 0 var(--shul), inset 0 0 0 2px var(--shul);
+}
+
+.shul-head {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.shul-name {
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--shul);
+}
+
+.shul-he {
+  margin-left: 0.45rem;
+  font-size: 0.9rem;
+  font-weight: 650;
+  color: var(--muted);
+  unicode-bidi: isolate;
+}
+
+.shul-ctx {
+  margin-left: auto;
+  padding-left: 0.5rem;
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--muted);
+}
+
+/* Shabbat grid only: the countdown to the highlighted minyan. */
+.shul-next {
+  display: none;
+  margin-left: 0.5rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--shul);
+  font-variant-numeric: tabular-nums;
+}
+
+.shul-card[data-layout='grid'] .shul-next {
+  display: inline;
+}
+
+.shul-items {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0.2rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mi {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  min-height: 0;
+  min-width: 0;
+  padding: 0 0.5rem;
+  border-radius: 0.45rem;
+  white-space: nowrap;
+}
+
+.mi-name {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.mi-label {
+  font-size: 1.02rem;
+  font-weight: 650;
+}
+
+.mi-tag {
+  margin-left: 0.4rem;
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.mi-cd {
+  flex: none;
+  margin-left: 0.5rem;
+  font-size: 0.9rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.mi-time {
+  flex: none;
+  margin-left: 0.6rem;
+  font-size: 1.2rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.mi-time .t-suf {
+  margin-left: 0.15em;
+  font-size: 0.6em;
+  font-weight: 650;
+  color: var(--muted);
+}
+
+.mi.is-next {
+  background: var(--shul-next-bg);
+  color: var(--shul-next-ink);
+}
+
+.mi.is-next .mi-tag,
+.mi.is-next .t-suf {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.mi.is-past {
+  opacity: 0.45;
+}
+
+/* A suspect value on the shul's sheet: shown as "check", never as a time. */
+.mi.is-flagged .mi-time {
+  font-size: 0.82rem;
+  font-style: italic;
+  font-weight: 650;
+  color: var(--muted);
+}
+
+/* Friday & Shabbat: Kabbalat Shabbat + the Shabbat minyanim, two columns, chronological. */
+.shul-card[data-layout='grid'] .shul-items {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-column-gap: 0.45rem;
+  column-gap: 0.45rem;
+}
+
+.shul-card[data-layout='grid'] .mi {
+  padding: 0 0.4rem;
+}
+
+.shul-card[data-layout='grid'] .mi-label {
+  font-size: 0.9rem;
+}
+
+.shul-card[data-layout='grid'] .mi-time {
+  margin-left: 0.4rem;
+  font-size: 1.02rem;
+}
+
+/* 2 Shuls: two narrow cards, name only, each minyan as label over a large time. */
+.shuls[data-mode='2'] .shul-he,
+.shuls[data-mode='2'] .shul-ctx {
+  display: none;
+}
+
+.shul-card[data-layout='compact'] .mi {
+  flex-wrap: wrap;
+  align-content: center;
+  padding: 0.1rem 0.5rem;
+}
+
+.shul-card[data-layout='compact'] .mi-name {
+  flex: 1 0 100%;
+}
+
+.shul-card[data-layout='compact'] .mi-label {
+  font-size: 0.9rem;
+}
+
+.shul-card[data-layout='compact'] .mi-time {
+  order: 1;
+  margin-left: 0;
+  font-size: 1.45rem;
+  line-height: 1.1;
+}
+
+.shul-card[data-layout='compact'] .mi-cd {
+  order: 2;
+  margin-left: 0.5rem;
+  font-size: 0.85rem;
+}
+
+/* Loading / unavailable / out of date / empty slot: one calm centred message. */
+.shul-msg {
+  display: none;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  text-align: center;
+}
+
+.shul-card[data-state='msg'] .shul-items,
+.shul-card[data-state='placeholder'] .shul-items,
+.shul-card[data-state='placeholder'] .shul-head {
+  display: none;
+}
+
+.shul-card[data-state='msg'] .shul-msg,
+.shul-card[data-state='placeholder'] .shul-msg {
+  display: flex;
+}
+
+.shul-msg-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.shul-msg-sub {
+  max-width: 24rem;
+  margin-top: 0.2rem;
+  font-size: 0.76rem;
+  line-height: 1.25;
+  color: var(--muted);
+}
+
+.shul-card[data-state='placeholder'] {
+  border-style: dashed;
+  background: transparent;
+  box-shadow: none;
+  cursor: default;
+}
+
+.shul-card[data-state='placeholder'] .shul-msg-title {
+  font-size: 0.9rem;
+  font-weight: 650;
+  color: var(--muted);
 }
 
 /* ---------------------------------------------------------------- zmanim list */
@@ -819,6 +1098,181 @@ body {
 .ov-hint {
   margin-top: 0.4rem;
   font-size: 0.8rem;
+  opacity: 0.6;
+}
+
+/* ---------------------------------------------------------------- expanded shul card */
+.shul-ov {
+  cursor: default;
+}
+
+.sov-card {
+  width: 94vw;
+  max-width: 62rem;
+  max-height: 96vh;
+  padding: 0.6rem 1.1rem 0.55rem;
+  border-color: var(--shul);
+  text-align: left;
+}
+
+.sov-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sov-title {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.sov-name {
+  font-size: 1.55rem;
+  font-weight: 800;
+}
+
+.sov-he {
+  margin-left: 0.6rem;
+  font-size: 1.25rem;
+  font-weight: 650;
+  opacity: 0.8;
+  unicode-bidi: isolate;
+}
+
+.sov-city {
+  margin-left: 0.8rem;
+  font-size: 0.85rem;
+  opacity: 0.65;
+}
+
+.sov-close {
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-right: -0.4rem;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+
+.sov-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-column-gap: 1.2rem;
+  column-gap: 1.2rem;
+  margin-top: 0.3rem;
+}
+
+.sov-col {
+  min-width: 0;
+}
+
+.sov-ct {
+  margin: 0 0 0.2rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--shul);
+}
+
+.sov-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sov-list li {
+  display: flex;
+  align-items: center;
+  min-height: 1.72rem;
+  padding: 0 0.45rem;
+  border-radius: 0.4rem;
+  white-space: nowrap;
+}
+
+.sov-l {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.sov-label {
+  font-size: 1.08rem;
+  font-weight: 700;
+}
+
+.sov-note {
+  margin-left: 0.45rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  opacity: 0.7;
+}
+
+.sov-cd {
+  flex: none;
+  margin-left: 0.4rem;
+  font-size: 0.9rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.sov-time {
+  flex: none;
+  margin-left: 0.6rem;
+  font-size: 1.3rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.sov-time .t-suf {
+  margin-left: 0.15em;
+  font-size: 0.6em;
+}
+
+.sov-list li.is-next {
+  background: var(--shul-next-bg);
+  color: var(--shul-next-ink);
+}
+
+.sov-list li.is-past {
+  opacity: 0.42;
+}
+
+.sov-list li.is-flagged .sov-time {
+  font-size: 0.9rem;
+  font-style: italic;
+  opacity: 0.75;
+}
+
+.sov-empty {
+  margin: 0.4rem 0;
+  font-size: 0.95rem;
+  opacity: 0.7;
+}
+
+.sov-notes {
+  margin: 0.35rem 0 0;
+  font-size: 0.76rem;
+  line-height: 1.3;
+  opacity: 0.8;
+}
+
+.sov-notes:empty {
+  display: none;
+}
+
+.sov-foot {
+  margin-top: 0.3rem;
+  font-size: 0.7rem;
   opacity: 0.6;
 }
 

@@ -1,0 +1,59 @@
+name: Update shul times
+
+# Every Sunday morning (Israel): download the Aish Kodesh condensed.pdf, parse + validate it,
+# and publish public/shuls/aish-kodesh.json only if it changed AND passed every check.
+# A failed parse exits non-zero (GitHub emails the owner) and leaves the last good JSON live.
+on:
+  schedule:
+    - cron: '23 4 * * 0' # 06:23 Israel winter time / 07:23 summer time
+  workflow_dispatch:
+
+permissions:
+  contents: write # commit the new JSON to main
+  actions: write # start the Pages deploy (pushes made with GITHUB_TOKEN trigger no workflows)
+
+concurrency:
+  group: shul-times
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install pdftotext (poppler-utils)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+
+      - run: npm ci
+
+      - name: Download, parse and validate the sheet
+        id: parse
+        run: node scripts/update-aishkodesh.mjs
+
+      - name: Test and build with the new times
+        if: steps.parse.outputs.changed == 'true'
+        run: npm test && npm run build
+
+      - name: Commit and push to main
+        if: steps.parse.outputs.changed == 'true'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add public/shuls/
+          git commit -m 'Update Aish Kodesh davening times'
+          git push origin HEAD:main
+
+      - name: Deploy to GitHub Pages
+        if: steps.parse.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/actions/workflows/deploy.yml/dispatches" -f ref=main
