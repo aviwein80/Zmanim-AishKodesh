@@ -1,5 +1,4 @@
 import { HDate, Locale, ParshaEvent, flags, getHolidaysOnDate, getSedra, type Event } from '@hebcal/core';
-import { IN_ISRAEL } from './config';
 import { ymdToHebcalDate, type YMD } from './time';
 
 export interface HeaderInfo {
@@ -52,18 +51,18 @@ export function pickHoliday(events: readonly Event[]): string {
 }
 
 /**
- * Header calendar info. The Hebrew date (and the parsha it implies) switches at Shkiah, as on
- * a printed luach; holidays follow hebcal's civil-day semantics (e.g. "Chanukah: 3 Candles"
+ * Header calendar info (`il`: Israel or diaspora schedule). The Hebrew date (and the parsha
+ * it implies) switches at Shkiah, as on a printed luach; holidays follow hebcal's civil-day semantics (e.g. "Chanukah: 3 Candles"
  * is shown on the day those candles are lit that evening).
  */
-export function getHeaderInfo(today: YMD, afterShkiah: boolean): HeaderInfo {
+export function getHeaderInfo(today: YMD, afterShkiah: boolean, il = true): HeaderInfo {
   const civilHd = new HDate(ymdToHebcalDate(today));
   const hd = afterShkiah ? civilHd.next() : civilHd;
 
   const hebrewHe = (afterShkiah ? 'ליל ' : '') + hd.renderGematriya(true);
   const hebrewEn = `${hd.getDate()} ${hd.getMonthName()} ${hd.getFullYear()}`;
 
-  const sedra = getSedra(hd.getFullYear(), IN_ISRAEL).lookup(hd);
+  const sedra = getSedra(hd.getFullYear(), il).lookup(hd);
   let parshaEn: string;
   let parshaHe: string;
   if (sedra.chag) {
@@ -76,7 +75,7 @@ export function getHeaderInfo(today: YMD, afterShkiah: boolean): HeaderInfo {
     parshaHe = ev.render('he-x-NoNikud');
   }
 
-  const holiday = pickHoliday(getHolidaysOnDate(civilHd, IN_ISRAEL) ?? []);
+  const holiday = pickHoliday(getHolidaysOnDate(civilHd, il) ?? []);
 
   return { hebrewHe, hebrewEn, parshaEn, parshaHe, holiday };
 }

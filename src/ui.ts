@@ -1,7 +1,10 @@
 import { arcPoint } from './arc';
 import type { HeaderInfo } from './calendar';
 import { WEATHER_STALE_MS } from './config';
-import type { ArcPlacement, Settings } from './settings';
+import { PRESETS, type BoardLocation } from './location';
+import type { SearchResult } from './lookup';
+import { settingValue, type ArcPlacement, type Settings } from './settings';
+import type { SkyPhase } from './sky';
 import { formatCountdown, formatGregorian, formatTime, type TimeFormat } from './time';
 import { describeWeather, type WeatherData } from './weather';
 import { ZMAN_DEFS, roundToMinute, type BoardState, type SolarWindow, type Zman, type ZmanId } from './zmanim';
@@ -10,6 +13,29 @@ import { ZMAN_DEFS, roundToMinute, type BoardState, type SolarWindow, type Zman,
 export const ARC_CX = 100;
 export const ARC_CY = 100;
 export const ARC_R = 84;
+
+/** UP NEXT progress bar resolution: 200 steps (0.5 %), transform strings built once, lazily. */
+const BAR_STEPS = 200;
+const barTransforms: string[] = [];
+function barTransform(step: number): string {
+  let t = barTransforms[step];
+  if (t === undefined) {
+    t = `scaleX(${(step / BAR_STEPS).toFixed(3)})`;
+    barTransforms[step] = t;
+  }
+  return t;
+}
+
+/** The header shows the city in a small second line; keep it from crowding 800×480. */
+export function shortCity(name: string, max = 18): string {
+  return name.length <= max ? name : `${name.slice(0, max - 1).trimEnd()}…`;
+}
+
+/** Arc fill: the area under the arc from the left horizon up to the body. */
+function arcFillPath(x: number, y: number, progress: number): string {
+  if (progress <= 0) return `M${ARC_CX - ARC_R} ${ARC_CY}Z`;
+  return `M${ARC_CX - ARC_R} ${ARC_CY}A${ARC_R} ${ARC_R} 0 0 1 ${x} ${y}L${x} ${ARC_CY}Z`;
+}
 
 function $(id: string): HTMLElement {
   const el = document.getElementById(id);
@@ -92,9 +118,11 @@ export class BoardUI {
   private readonly parshaSub = $('parsha-sub');
 
   private readonly wx = $('wx');
+  private readonly wxIcon = this.wx.querySelector('.wx-icon')!;
   private readonly wxUse = $('wx-use');
   private readonly wxTemp = $('wx-temp');
-  private readonly wxDesc = $('wx-desc');
+  private readonly wxAge = $('wx-age');
+  private readonly city = $('city');
 
   private readonly heroTomorrow = $('hero-tomorrow');
   private readonly heroName = $('hero-name');
@@ -102,11 +130,14 @@ export class BoardUI {
   private readonly heroHe = $('hero-he');
   private readonly heroTime = timeEl($('hero-time'));
   private readonly heroCd = $('hero-cd');
+  private readonly heroBar = $('hero-bar');
+  private heroBarStep = -1;
   private readonly heroAlt = altRefs('hero-alt');
 
   private readonly arcSvg = $('arc');
   private readonly arcBody = $('arc-body');
   private readonly arcTrail = $('arc-trail');
+  private readonly arcFill = $('arc-fill');
   private readonly arcLeft = $('arc-left');
   private readonly arcRight = $('arc-right');
 
@@ -120,6 +151,15 @@ export class BoardUI {
   private readonly ovAlt = altRefs('ov-alt');
 
   private readonly settingsStatus = $('settings-status');
+  readonly locSelect = $('loc-preset') as HTMLSelectElement;
+  readonly locGeo = $('loc-geo') as HTMLButtonElement;
+  readonly locForm = $('loc-search') as HTMLFormElement;
+  readonly locInput = $('loc-q') as HTMLInputElement;
+  readonly locResults = $('loc-results');
+  private readonly locName = $('loc-name');
+  private readonly locMeta = $('loc-meta');
+  private readonly locMsg = $('loc-msg');
+  private readonly resultBtns: { btn: HTMLButtonElement; name: HTMLElement; sub: HTMLElement }[] = [];
 
   private readonly rows = new Map<ZmanId, RowRefs>();
   /** The zman currently enlarged in the overlay (null when closed). */
@@ -151,6 +191,35 @@ export class BoardUI {
       frag.appendChild(li);
     }
     this.list.appendChild(frag);
+
+    // Location picker: the preset <select> and the six search-result buttons, built once.
+    const ph = document.createElement('option');
+    ph.value = '';
+    ph.textContent = 'Choose a built-in city…';
+    this.locSelect.appendChild(ph);
+    let group: HTMLOptGroupElement | null = null;
+    PRESETS.forEach((p, i) => {
+      const label = p.il ? 'Israel' : 'Around the world';
+      if (!group || group.label !== label) {
+        group = document.createElement('optgroup');
+        group.label = label;
+        this.locSelect.appendChild(group);
+      }
+      const opt = document.createElement('option');
+      opt.value = String(i);
+      opt.textContent = p.il ? p.name : `${p.name} — ${p.region}`;
+      group.appendChild(opt);
+    });
+    for (let i = 0; i < 6; i++) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'loc-result';
+      btn.dataset.i = String(i);
+      btn.hidden = true;
+      btn.innerHTML = '<span class="r-name"></span><span class="r-sub"></span>';
+      this.resultBtns.push({ btn, name: btn.querySelector<HTMLElement>('.r-name')!, sub: btn.querySelector<HTMLElement>('.r-sub')! });
+      this.locResults.appendChild(btn);
+    }
   }
 
   /** The list row id under an event target, if any. */
@@ -215,8 +284,14 @@ export class BoardUI {
     setAlt(this.heroAlt, z, fmt);
   }
 
-  renderCountdown(state: BoardState, now: number): void {
+  /** Every second: countdown text + the UP NEXT progress bar (transform only, no transition). */
+  renderCountdown(state: BoardState, now: number, progress: number): void {
     setText(this.heroCd, formatCountdown(state.next.time - now));
+    const step = Math.round(progress * BAR_STEPS);
+    if (step !== this.heroBarStep) {
+      this.heroBarStep = step;
+      this.heroBar.style.transform = barTransform(step);
+    }
     if (this.overlayZman) this.renderOverlayRel(this.overlayZman, now);
   }
 
@@ -228,6 +303,7 @@ export class BoardUI {
     const pt = arcPoint(progress, ARC_CX, ARC_CY, ARC_R);
     setAttr(this.arcBody, 'transform', `translate(${pt.x} ${pt.y})`);
     setAttr(this.arcTrail, 'stroke-dasharray', `${(progress * 100).toFixed(2)} 100`);
+    setAttr(this.arcFill, 'd', arcFillPath(pt.x, pt.y, progress));
     this.arcSvg.classList.toggle('is-night', win.mode === 'night');
     // Label with the same stringent rounding as the list: Netz rounds up, Shkiah rounds down.
     const day = win.mode === 'day';
@@ -238,25 +314,38 @@ export class BoardUI {
     setAttr(this.arcSvg, 'data-progress', progress.toFixed(4));
   }
 
-  applyTheme(theme: 'light' | 'dark'): void {
+  /** Base theme + (auto mode only) the sky phase tint. Touches the DOM only on a change. */
+  applyTheme(theme: 'light' | 'dark', sky: SkyPhase | null): void {
     if (this.root.dataset.theme !== theme) this.root.dataset.theme = theme;
+    if (sky) {
+      if (this.root.dataset.sky !== sky) this.root.dataset.sky = sky;
+    } else if (this.root.hasAttribute('data-sky')) {
+      this.root.removeAttribute('data-sky');
+    }
+  }
+
+  renderCity(name: string): void {
+    setText(this.city, shortCity(name));
+    setAttr(this.city, 'title', name);
   }
 
   renderWeather(w: WeatherData | null, now: number): void {
     if (!w) {
       setText(this.wxTemp, '—');
-      setText(this.wxDesc, navigator.onLine ? 'Weather' : 'Offline');
+      setText(this.wxAge, navigator.onLine ? '' : 'Offline');
       setAttr(this.wxUse, 'href', '#wx-cloud');
+      setAttr(this.wxIcon, 'aria-label', 'Weather unavailable');
       this.wx.classList.add('is-stale');
       return;
     }
     const look = describeWeather(w.code, w.isDay);
     setAttr(this.wxUse, 'href', `#wx-${look.icon}`);
+    setAttr(this.wxIcon, 'aria-label', look.label);
     setText(this.wxTemp, `${Math.round(w.temp)}°`);
     // A future timestamp means the clock was corrected after saving: treat as stale, not fresh.
     const age = now - w.at;
     const stale = age < 0 || age > WEATHER_STALE_MS;
-    setText(this.wxDesc, stale ? (age < 0 ? 'Cached' : `${Math.max(1, Math.round(age / 3_600_000))}h ago`) : look.label);
+    setText(this.wxAge, stale ? (age < 0 ? 'cached' : `${Math.max(1, Math.round(age / 3_600_000))}h ago`) : '');
     this.wx.classList.toggle('is-stale', stale);
   }
 
@@ -286,12 +375,48 @@ export class BoardUI {
 
   renderSettings(s: Settings, status: string): void {
     for (const seg of this.settingsPanel.querySelectorAll<HTMLElement>('.seg')) {
-      const key = seg.dataset.setting as keyof Settings;
-      const current = String(s[key]);
+      const current = settingValue(s, seg.dataset.setting as keyof Settings);
       for (const b of seg.querySelectorAll<HTMLButtonElement>('button')) {
         setAttr(b, 'aria-pressed', String(b.dataset.value === current));
       }
     }
     setText(this.settingsStatus, status);
+  }
+
+  /** Current location line + the matching preset (if any) in the picker. */
+  renderLocation(loc: BoardLocation): void {
+    setText(this.locName, loc.name);
+    setText(this.locMeta, `${loc.il ? 'Israel' : 'Diaspora'} calendar · ${loc.tzid.replace(/_/g, ' ')}`);
+    const i = PRESETS.findIndex((p) => p.name === loc.name && p.lat === loc.lat && p.lon === loc.lon);
+    const value = i >= 0 ? String(i) : '';
+    if (this.locSelect.value !== value) this.locSelect.value = value;
+    this.renderCity(loc.name);
+  }
+
+  /** One calm line under the search box ('' clears it). */
+  setLocationMessage(text: string, isError = false): void {
+    setText(this.locMsg, text);
+    this.locMsg.classList.toggle('is-error', isError);
+  }
+
+  setGeoBusy(busy: boolean): void {
+    this.locGeo.disabled = busy;
+    setText(this.locGeo, busy ? 'Finding your location…' : 'Use my current location');
+  }
+
+  renderSearchResults(results: readonly SearchResult[]): void {
+    for (let i = 0; i < this.resultBtns.length; i++) {
+      const r = results[i];
+      const refs = this.resultBtns[i];
+      refs.btn.hidden = !r;
+      if (!r) continue;
+      setText(refs.name, r.name);
+      setText(refs.sub, r.sub);
+    }
+  }
+
+  resultIndexFromEvent(target: EventTarget | null): number | null {
+    const btn = target instanceof Element ? target.closest<HTMLElement>('.loc-result') : null;
+    return btn ? Number(btn.dataset.i) : null;
   }
 }

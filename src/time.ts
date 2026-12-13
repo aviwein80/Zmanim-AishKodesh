@@ -1,5 +1,3 @@
-import { TZID } from './config';
-
 /** A civil calendar date (month is 1–12). */
 export interface YMD {
   y: number;
@@ -19,40 +17,64 @@ export interface FormattedTime {
   suffix: string;
 }
 
-// Intl formatters are created once and reused for the lifetime of the page.
-const partsFmt = new Intl.DateTimeFormat('en-US', {
-  timeZone: TZID,
-  year: 'numeric',
-  month: 'numeric',
-  day: 'numeric',
-  hour: 'numeric',
-  minute: 'numeric',
-  hourCycle: 'h23',
-});
-const fmt24 = new Intl.DateTimeFormat('en-GB', {
-  timeZone: TZID,
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
-const fmt12 = new Intl.DateTimeFormat('en-US', {
-  timeZone: TZID,
-  hour: 'numeric',
-  minute: '2-digit',
-  hour12: true,
-});
-const gregWeekdayFmt = new Intl.DateTimeFormat('en-US', { timeZone: TZID, weekday: 'long' });
-const gregDateFmt = new Intl.DateTimeFormat('en-US', {
-  timeZone: TZID,
-  month: 'short',
-  day: 'numeric',
-  year: 'numeric',
-});
+interface Formatters {
+  parts: Intl.DateTimeFormat;
+  h24: Intl.DateTimeFormat;
+  h12: Intl.DateTimeFormat;
+  weekday: Intl.DateTimeFormat;
+  date: Intl.DateTimeFormat;
+}
 
-/** Wall-clock parts of an instant in the board's timezone (independent of the device timezone). */
-export function zonedParts(instant: number): ZonedParts {
+function buildFormatters(timeZone: string): Formatters {
+  return {
+    parts: new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      hourCycle: 'h23',
+    }),
+    h24: new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }),
+    h12: new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit', hour12: true }),
+    weekday: new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'long' }),
+    date: new Intl.DateTimeFormat('en-US', { timeZone, month: 'short', day: 'numeric', year: 'numeric' }),
+  };
+}
+
+// Intl formatters are created once per timezone and reused (bounded: a board uses one or two).
+const formatterCache = new Map<string, Formatters>();
+function formatters(timeZone: string): Formatters {
+  let f = formatterCache.get(timeZone);
+  if (!f) {
+    if (formatterCache.size >= 4) formatterCache.clear();
+    f = buildFormatters(timeZone);
+    formatterCache.set(timeZone, f);
+  }
+  return f;
+}
+
+/** The board's display timezone (the selected location's), default Asia/Jerusalem. */
+let boardTz = 'Asia/Jerusalem';
+let active = formatters(boardTz);
+
+/** Switch every displayed time / date to another IANA timezone (called on location change). */
+export function setBoardTimeZone(timeZone: string): void {
+  if (timeZone === boardTz) return;
+  active = formatters(timeZone);
+  boardTz = timeZone;
+}
+
+export function getBoardTimeZone(): string {
+  return boardTz;
+}
+
+/** Wall-clock parts of an instant in `timeZone` (default: the board's), independent of the device. */
+export function zonedParts(instant: number, timeZone: string = boardTz): ZonedParts {
+  const fmt = timeZone === boardTz ? active.parts : formatters(timeZone).parts;
   const out: ZonedParts = { y: 0, m: 0, d: 0, hour: 0, minute: 0 };
-  for (const p of partsFmt.formatToParts(instant)) {
+  for (const p of fmt.formatToParts(instant)) {
     switch (p.type) {
       case 'year':
         out.y = Number(p.value);
@@ -74,9 +96,9 @@ export function zonedParts(instant: number): ZonedParts {
   return out;
 }
 
-/** The civil date (in the board's timezone) that contains `instant`. */
-export function civilDate(instant: number): YMD {
-  const p = zonedParts(instant);
+/** The civil date (in `timeZone`, default the board's) that contains `instant`. */
+export function civilDate(instant: number, timeZone: string = boardTz): YMD {
+  const p = zonedParts(instant, timeZone);
   return { y: p.y, m: p.m, d: p.d };
 }
 
@@ -103,11 +125,11 @@ export function ymdToHebcalDate(ymd: YMD): Date {
 }
 
 export function formatTime(instant: number, format: TimeFormat): FormattedTime {
-  if (format === '24h') return { main: fmt24.format(instant), suffix: '' };
+  if (format === '24h') return { main: active.h24.format(instant), suffix: '' };
   let hour = '';
   let minute = '';
   let period = '';
-  for (const p of fmt12.formatToParts(instant)) {
+  for (const p of active.h12.formatToParts(instant)) {
     if (p.type === 'hour') hour = p.value;
     else if (p.type === 'minute') minute = p.value;
     else if (p.type === 'dayPeriod') period = p.value.toUpperCase();
@@ -121,7 +143,7 @@ export function formatTimeString(instant: number, format: TimeFormat): string {
 }
 
 export function formatGregorian(instant: number): { weekday: string; date: string } {
-  return { weekday: gregWeekdayFmt.format(instant), date: gregDateFmt.format(instant) };
+  return { weekday: active.weekday.format(instant), date: active.date.format(instant) };
 }
 
 /**

@@ -31,6 +31,12 @@
   --card-ink: #000000;
   --card-accent: #9a4300;
   --scrim: rgba(40, 28, 16, 0.62);
+  --bar-track: rgba(154, 67, 0, 0.16);
+  --wx-cloud: #e6ebf1;
+  --wx-cloud2: #c9d2dd;
+  --wx-edge: #7d8b9c;
+  --wx-fog: #8a97a6;
+  --wx-storm: #a9b3c0;
 }
 
 /* Calm, low-glare night theme (no pure white) */
@@ -55,6 +61,76 @@
   --card-ink: #ffffff;
   --card-accent: #ffd27a;
   --scrim: rgba(0, 0, 0, 0.72);
+  --bar-track: rgba(235, 187, 104, 0.16);
+  --wx-cloud: #d4dce6;
+  --wx-cloud2: #9aa7b6;
+  --wx-edge: #6c7a8c;
+  --wx-fog: #9aa7b6;
+  --wx-storm: #8692a3;
+}
+
+/*
+ * Auto theme: five sky phases from today's zmanim (data-sky set by main.ts only when the
+ * phase changes). Only colours move — no layout, no animation. Manual Light / Dark themes
+ * have no data-sky and keep the palettes above.
+ */
+/* 1. Dawn (Alot → Netz): soft rose-gold */
+:root[data-theme='light'][data-sky='dawn'] {
+  --bg: #f6e4dc;
+  --panel: #fff5f0;
+  --upnext-bg: #f8d6c6;
+  --upnext-line: #e2a58c;
+  --upnext-time: #983a1c;
+  --line: #e8cbbf;
+  --muted: #7d6358;
+  --accent: #983a1c;
+  --next-bg: #983a1c;
+  --arc: #c29a8a;
+  --bar-track: rgba(152, 58, 28, 0.16);
+}
+
+/* 2. Morning (Netz → Chatzot): bright, crisp warm parchment */
+:root[data-theme='light'][data-sky='morning'] {
+  --bg: #f7f0e3;
+  --panel: #fffbf3;
+}
+
+/* 3. Afternoon (Chatzot → Plag): sunlit warm cream */
+:root[data-theme='light'][data-sky='afternoon'] {
+  --bg: #faf1d6;
+  --panel: #fffbe9;
+  --upnext-bg: #fde2a6;
+  --upnext-line: #e8bf6a;
+  --line: #e9d9a8;
+  --arc: #bba26a;
+}
+
+/* 4. Golden hour (Plag → Tzeit): rich sunset amber */
+:root[data-theme='light'][data-sky='golden'] {
+  --bg: #f4d6aa;
+  --panel: #fde9cb;
+  --upnext-bg: #f6c27f;
+  --upnext-line: #d9954a;
+  --upnext-time: #7f2f00;
+  --ink: #2b1a0c;
+  --muted: #6f5034;
+  --line: #e3bd8a;
+  --accent: #8a3400;
+  --next-bg: #8a3400;
+  --arc: #a9804d;
+  --bar-track: rgba(138, 52, 0, 0.18);
+}
+
+/* 5. Night (Tzeit → Alot): calm deep twilight navy */
+:root[data-theme='dark'][data-sky='night'] {
+  --bg: #0a1222;
+  --panel: #0f192d;
+  --upnext-bg: #1a1c2c;
+  --upnext-line: #3b3752;
+  --line: #1b2741;
+  --next-bg: #1d2c4a;
+  --arc: #34476b;
+  --muted: #8592a6;
 }
 
 [hidden] {
@@ -151,21 +227,24 @@ body {
   align-items: center;
 }
 
-.hdr-wx.is-stale {
+.hdr-wx.is-stale .wx-icon,
+.hdr-wx.is-stale .l1 {
   opacity: 0.55;
 }
 
 .wx-icon {
-  width: 1.75rem;
-  height: 1.75rem;
+  width: 2.1rem;
+  height: 2.1rem;
   flex: none;
-  color: var(--accent);
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
+
+.wx-age {
+  margin-left: 0.3rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
 
 .hdr-gear {
   flex: none;
@@ -353,6 +432,29 @@ body {
   min-height: 2.3rem;
 }
 
+.hero-cdwrap {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Previous zman → next zman. Scaled by transform once a second; no transition. */
+.hero-bar {
+  height: 0.42rem;
+  margin: 0 0 0.45rem;
+  border-radius: 99px;
+  background: var(--bar-track);
+  overflow: hidden;
+}
+
+.hero-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--accent);
+  background: linear-gradient(90deg, var(--sun), var(--accent));
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+
 .hero-countdown {
   font-size: 1.85rem;
   font-weight: 700;
@@ -416,34 +518,46 @@ body {
 
 .arc-trail {
   fill: none;
-  stroke: var(--accent);
-  stroke-width: 2.5;
+  stroke: url(#trail-day);
+  stroke-width: 3.2;
   stroke-linecap: round;
+}
+
+.arc.is-night .arc-trail {
+  stroke: var(--moon);
+  opacity: 0.75;
+}
+
+/* Filled area under the arc, from the rising horizon up to the sun / moon. */
+.arc-fill {
+  fill: url(#fill-day);
+  stroke: none;
+}
+
+.arc.is-night .arc-fill {
+  fill: url(#fill-night);
 }
 
 .arc-apex {
   fill: var(--muted);
 }
 
-.sun {
-  fill: var(--sun);
-}
-
-.sun-glow {
-  fill: var(--sun);
-  opacity: 0.28;
-}
-
 .moon {
   fill: var(--moon);
 }
 
+.stars circle {
+  fill: #f3eedb;
+}
+
 .arc .moon-g,
+.arc .stars,
 .arc.is-night .sun-g {
   display: none;
 }
 
-.arc.is-night .moon-g {
+.arc.is-night .moon-g,
+.arc.is-night .stars {
   display: inline;
 }
 
@@ -570,6 +684,23 @@ body {
 
 .row.is-past {
   opacity: 0.55;
+}
+
+/* 15–16 rows (night zmanim on Erev Shabbat): slightly tighter type, still no scrolling. */
+.list[data-count='15'] .row-en,
+.list[data-count='16'] .row-en {
+  font-size: 0.96rem;
+}
+
+.list[data-count='15'] .row-time,
+.list[data-count='16'] .row-time {
+  font-size: 1.12rem;
+}
+
+.list[data-count='15'] .row-alt,
+.list[data-count='16'] .row-alt {
+  font-size: 0.68rem;
+  line-height: 1;
 }
 
 .row.is-next {
@@ -706,33 +837,201 @@ body {
 }
 
 .sheet {
-  width: 92vw;
-  max-width: 40rem;
+  width: 96vw;
+  max-width: 60rem;
   max-height: 96vh;
-  padding: 0.9rem 1.2rem 1rem;
+  overflow-y: auto; /* only the settings sheet may scroll (on-screen keyboard, tiny screens) */
+  padding: 0.6rem 1rem 0.7rem;
   border: 1px solid var(--line);
   border-radius: 1rem;
   background: var(--panel);
   color: var(--ink);
 }
 
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.3rem;
+}
+
 .sheet h2 {
-  margin: 0 0 0.4rem;
+  margin: 0;
   font-size: 1.25rem;
+}
+
+.sheet h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+/* Two columns: Location | Display. Grid gap is fine on Chrome 66+ (only flex gap is not). */
+.sheet-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-column-gap: 1.2rem;
+  column-gap: 1.2rem;
+}
+
+.sheet-col {
+  min-width: 0;
+}
+
+.loc {
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--line);
+}
+
+.loc-now {
+  margin-bottom: 0.35rem;
+  line-height: 1.2;
+}
+
+.loc-name {
+  font-size: 1.05rem;
+  font-weight: 750;
+  color: var(--accent);
+}
+
+.loc-meta {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.btn,
+.loc-select,
+.loc-search input {
+  min-height: 2.3rem;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.loc-select {
+  display: block;
+  width: 100%;
+  padding: 0 0.5rem;
+}
+
+.btn {
+  padding: 0 0.8rem;
+  cursor: pointer;
+}
+
+.loc-geo {
+  display: block;
+  width: 100%;
+  margin-top: 0.4rem;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.loc-geo:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.privacy {
+  margin: 0.25rem 0 0.4rem;
+  font-size: 0.72rem;
+  line-height: 1.25;
+  color: var(--muted);
+}
+
+.loc-search {
+  display: flex;
+  margin: 0;
+}
+
+.loc-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 0.6rem;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.loc-search > * + * {
+  margin-left: 0.4rem;
+}
+
+.loc-msg {
+  min-height: 1em;
+  margin: 0.25rem 0 0.2rem;
+  font-size: 0.74rem;
+  line-height: 1.2;
+  color: var(--muted);
+}
+
+.loc-msg.is-error {
+  color: var(--accent);
+  font-weight: 650;
+}
+
+/* Up to six results, two per line. */
+.loc-results {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-gap: 0.3rem;
+  gap: 0.3rem;
+}
+
+.loc-result {
+  min-width: 0;
+  padding: 0.2rem 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.loc-result span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.r-name {
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.r-sub {
+  font-size: 0.68rem;
+  color: var(--muted);
 }
 
 .set-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.4rem 0;
+  padding: 0.32rem 0;
   border-top: 1px solid var(--line);
-  font-size: 1rem;
+  font-size: 0.95rem;
   font-weight: 600;
+  line-height: 1.15;
+}
+
+.set-row small {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: left;
+  unicode-bidi: isolate;
 }
 
 .set-row > * + * {
-  margin-left: 1rem;
+  margin-left: 0.8rem;
 }
 
 .seg {
@@ -744,13 +1043,13 @@ body {
 }
 
 .seg button {
-  min-height: 2.4rem;
-  padding: 0 0.85rem;
+  min-height: 2.25rem;
+  padding: 0 0.7rem;
   border: 0;
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -766,15 +1065,14 @@ body {
 }
 
 .note {
-  margin: 0.5rem 0 0.6rem;
-  font-size: 0.78rem;
+  margin: 0.4rem 0 0;
+  font-size: 0.72rem;
   color: var(--muted);
 }
 
 .done {
-  display: block;
-  width: 100%;
-  min-height: 2.5rem;
+  min-height: 2.3rem;
+  padding: 0 1.6rem;
   border: 0;
   border-radius: 0.6rem;
   background: var(--accent);

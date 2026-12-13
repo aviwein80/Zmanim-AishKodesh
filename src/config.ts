@@ -1,10 +1,6 @@
-/** Board location. Change these four values to move the board. */
-export const LOCATION_NAME = 'Bet Shemesh';
-export const LATITUDE = 31.747;
-export const LONGITUDE = 34.9881;
-export const TZID = 'Asia/Jerusalem';
-/** Israel holiday + parsha schedule. */
-export const IN_ISRAEL = true;
+/*
+ * The board location (default Bet Shemesh) lives in location.ts and is chosen in Settings.
+ */
 
 /** How long the tap-to-enlarge card stays up. */
 export const OVERLAY_MS = 7_000;
@@ -20,3 +16,5 @@ export const WEATHER_TIMEOUT_MS = 15_000;
 export const DAILY_RELOAD_HOUR = 3;
 /** Never auto-reload before the page has been up this long. */
 export const DAILY_RELOAD_MIN_UPTIME_MS = 6 * 60 * 60_000;
+/** Geolocation / reverse lookup / city search give up after this long. */
+export const LOOKUP_TIMEOUT_MS = 12_000;

@@ -8,7 +8,7 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
-    <meta name="description" content="Offline zmanim board — Bet Shemesh" />
+    <meta name="description" content="Offline zmanim board — Bet Shemesh by default, any city worldwide" />
     <title>Zmanim Board</title>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
@@ -16,15 +16,16 @@
   </head>
   <body>
     <svg class="sprite" aria-hidden="true" focusable="false">
-      <symbol id="wx-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2" fill="currentColor" stroke="none"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></symbol>
-      <symbol id="wx-moon" viewBox="0 0 24 24"><path d="M19.5 14.6A8 8 0 1 1 9.4 4.5a6.4 6.4 0 0 0 10.1 10.1z" fill="currentColor" stroke="none"/></symbol>
-      <symbol id="wx-cloud" viewBox="0 0 24 24"><path d="M7 18.5h10.2a4.1 4.1 0 0 0 .4-8.2A6 6 0 0 0 6.2 9.6 4.5 4.5 0 0 0 7 18.5z"/></symbol>
-      <symbol id="wx-partly" viewBox="0 0 24 24"><circle cx="8" cy="8" r="3" fill="currentColor" stroke="none"/><path d="M8 2.2v1.3M2.2 8h1.3M3.9 3.9l.9.9M12.1 3.9l-.9.9"/><path d="M9 20h8.6a3.6 3.6 0 0 0 .3-7.2 5.2 5.2 0 0 0-9.7-.5A3.9 3.9 0 0 0 9 20z"/></symbol>
-      <symbol id="wx-partly-night" viewBox="0 0 24 24"><path d="M10.6 7.8A4.6 4.6 0 0 1 4.4 2.9a4.6 4.6 0 1 0 6.2 4.9z" fill="currentColor" stroke="none"/><path d="M9 20h8.6a3.6 3.6 0 0 0 .3-7.2 5.2 5.2 0 0 0-9.7-.5A3.9 3.9 0 0 0 9 20z"/></symbol>
-      <symbol id="wx-fog" viewBox="0 0 24 24"><path d="M4 9h16M3 13h18M5 17h14"/></symbol>
-      <symbol id="wx-rain" viewBox="0 0 24 24"><path d="M7 14.5h10.2a3.8 3.8 0 0 0 .4-7.6A5.8 5.8 0 0 0 6.4 6.3 4.1 4.1 0 0 0 7 14.5z"/><path d="M8.5 17.5l-1 2.5M12.5 17.5l-1 2.5M16.5 17.5l-1 2.5"/></symbol>
-      <symbol id="wx-snow" viewBox="0 0 24 24"><path d="M7 14.5h10.2a3.8 3.8 0 0 0 .4-7.6A5.8 5.8 0 0 0 6.4 6.3 4.1 4.1 0 0 0 7 14.5z"/><circle cx="8.5" cy="18.5" r="1" fill="currentColor"/><circle cx="12" cy="20" r="1" fill="currentColor"/><circle cx="15.5" cy="18.5" r="1" fill="currentColor"/></symbol>
-      <symbol id="wx-storm" viewBox="0 0 24 24"><path d="M7 14.5h10.2a3.8 3.8 0 0 0 .4-7.6A5.8 5.8 0 0 0 6.4 6.3 4.1 4.1 0 0 0 7 14.5z"/><path d="M12.5 15l-2 3.5h3l-2 3.5" /></symbol>
+      <!-- Colour weather icons (WMO code → icon in weather.ts). Clouds follow the theme. -->
+      <symbol id="wx-sun" viewBox="0 0 24 24"><path d="M12 1.6v2.5M12 19.9v2.5M1.6 12h2.5M19.9 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" fill="none"/><circle cx="12" cy="12" r="5.2" fill="#fbbf24" stroke="#f08c00" stroke-width="1.2"/></symbol>
+      <symbol id="wx-moon" viewBox="0 0 24 24"><path d="M19.8 14.8A8.4 8.4 0 1 1 9.2 4.2a6.7 6.7 0 0 0 10.6 10.6z" fill="#fde68a" stroke="#d4a017" stroke-width="1.1" stroke-linejoin="round"/><circle cx="18.5" cy="4.5" r="1" fill="#fde68a"/><circle cx="21" cy="8.5" r=".7" fill="#fde68a"/></symbol>
+      <symbol id="wx-cloud" viewBox="0 0 24 24"><path d="M14.5 13.5h5.6a2.9 2.9 0 0 0 .3-5.8 4.3 4.3 0 0 0-8-.4" style="fill:var(--wx-cloud2);stroke:var(--wx-edge)" stroke-width="1" stroke-linejoin="round"/><path d="M7 19.5h10.6a4.3 4.3 0 0 0 .5-8.6A6.2 6.2 0 0 0 6.1 10.2 4.7 4.7 0 0 0 7 19.5z" style="fill:var(--wx-cloud);stroke:var(--wx-edge)" stroke-width="1.1" stroke-linejoin="round"/></symbol>
+      <symbol id="wx-partly" viewBox="0 0 24 24"><path d="M8.5 1.8v1.8M2 8.3h1.8M3.9 3.7l1.3 1.3M13.1 3.7l-1.3 1.3" stroke="#f59e0b" stroke-width="1.8" stroke-linecap="round" fill="none"/><circle cx="8.5" cy="8.3" r="4" fill="#fbbf24" stroke="#f08c00" stroke-width="1.1"/><path d="M8.6 20.5h9.3a3.7 3.7 0 0 0 .4-7.4 5.3 5.3 0 0 0-9.9-.6 4 4 0 0 0 .2 8z" style="fill:var(--wx-cloud);stroke:var(--wx-edge)" stroke-width="1.1" stroke-linejoin="round"/></symbol>
+      <symbol id="wx-partly-night" viewBox="0 0 24 24"><path d="M12.2 9.6A5.3 5.3 0 0 1 5.4 2.5a5.3 5.3 0 1 0 6.8 7.1z" fill="#fde68a" stroke="#d4a017" stroke-width="1" stroke-linejoin="round"/><path d="M8.6 20.5h9.3a3.7 3.7 0 0 0 .4-7.4 5.3 5.3 0 0 0-9.9-.6 4 4 0 0 0 .2 8z" style="fill:var(--wx-cloud);stroke:var(--wx-edge)" stroke-width="1.1" stroke-linejoin="round"/></symbol>
+      <symbol id="wx-fog" viewBox="0 0 24 24"><path d="M7.5 12.5h9.4a3.6 3.6 0 0 0 .4-7.2 5.2 5.2 0 0 0-9.7-.5 3.9 3.9 0 0 0-.1 7.7z" style="fill:var(--wx-cloud);stroke:var(--wx-edge)" stroke-width="1.1" stroke-linejoin="round"/><path d="M4 15.6h16M6 18.6h12M8.5 21.4h7" style="stroke:var(--wx-fog)" stroke-width="1.9" stroke-linecap="round" fill="none"/></symbol>
+      <symbol id="wx-rain" viewBox="0 0 24 24"><path d="M7 15h10.6a4.1 4.1 0 0 0 .5-8.2A6 6 0 0 0 6.2 6.1 4.5 4.5 0 0 0 7 15z" style="fill:var(--wx-cloud);stroke:var(--wx-edge)" stroke-width="1.1" stroke-linejoin="round"/><path d="M8.4 17.6l-1.1 2.8M12.4 17.6l-1.1 2.8M16.4 17.6l-1.1 2.8" stroke="#2f80ed" stroke-width="2" stroke-linecap="round" fill="none"/></symbol>
+      <symbol id="wx-snow" viewBox="0 0 24 24"><path d="M7 15h10.6a4.1 4.1 0 0 0 .5-8.2A6 6 0 0 0 6.2 6.1 4.5 4.5 0 0 0 7 15z" style="fill:var(--wx-cloud);stroke:var(--wx-edge)" stroke-width="1.1" stroke-linejoin="round"/><circle cx="8.3" cy="18.4" r="1.3" fill="#7cc4ff"/><circle cx="12.2" cy="20.6" r="1.3" fill="#7cc4ff"/><circle cx="16.1" cy="18.4" r="1.3" fill="#7cc4ff"/></symbol>
+      <symbol id="wx-storm" viewBox="0 0 24 24"><path d="M7 15h10.6a4.1 4.1 0 0 0 .5-8.2A6 6 0 0 0 6.2 6.1 4.5 4.5 0 0 0 7 15z" style="fill:var(--wx-storm);stroke:var(--wx-edge)" stroke-width="1.1" stroke-linejoin="round"/><path d="M12.9 13.2l-3 4.6h3l-1.9 4.6 5-6.2h-3.1l1.6-3z" fill="#facc15" stroke="#b7791f" stroke-width=".8" stroke-linejoin="round"/></symbol>
       <symbol id="ic-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
     </svg>
 
@@ -43,10 +44,10 @@
           <div class="l2" id="parsha-sub" dir="rtl" lang="he"></div>
         </div>
         <div class="hdr-item hdr-wx is-stale" id="wx">
-          <svg class="wx-icon" aria-hidden="true"><use id="wx-use" href="#wx-cloud"></use></svg>
+          <svg class="wx-icon" role="img" aria-label="Weather"><use id="wx-use" href="#wx-cloud"></use></svg>
           <div class="wx-text">
-            <div class="l1" id="wx-temp">—</div>
-            <div class="l2" id="wx-desc">Weather</div>
+            <div class="l1"><span id="wx-temp">—</span><span class="wx-age" id="wx-age"></span></div>
+            <div class="l2 city" id="city"></div>
           </div>
         </div>
         <button class="hdr-gear" id="settings-btn" type="button" aria-label="Settings">
@@ -70,21 +71,54 @@
               <div class="hero-alt" id="hero-alt" hidden><span class="alt-l"></span> — <span class="t-main"></span><span class="t-suf"></span></div>
             </div>
             <div class="hero-foot">
-              <div class="hero-countdown"><span class="lbl">in</span> <span id="hero-cd"></span></div>
+              <div class="hero-cdwrap">
+                <div class="hero-bar" aria-hidden="true"><div class="hero-bar-fill" id="hero-bar"></div></div>
+                <div class="hero-countdown"><span class="lbl">in</span> <span id="hero-cd"></span></div>
+              </div>
               <svg class="arc" id="arc" viewBox="0 0 200 122" aria-hidden="true">
                 <defs>
-                  <mask id="moon-mask" maskUnits="userSpaceOnUse" x="-12" y="-12" width="24" height="24">
-                    <circle r="9" fill="#fff"></circle>
-                    <circle cx="4.6" cy="-3.2" r="7.6" fill="#000"></circle>
-                  </mask>
+                  <radialGradient id="sun-halo">
+                    <stop offset="0" stop-color="#ffd76a" stop-opacity=".85"></stop>
+                    <stop offset=".45" stop-color="#ffb347" stop-opacity=".38"></stop>
+                    <stop offset="1" stop-color="#ff9a2e" stop-opacity="0"></stop>
+                  </radialGradient>
+                  <radialGradient id="sun-core" cx=".38" cy=".36" r=".7">
+                    <stop offset="0" stop-color="#fff4c2"></stop>
+                    <stop offset=".55" stop-color="#ffc23a"></stop>
+                    <stop offset="1" stop-color="#ec8a0c"></stop>
+                  </radialGradient>
+                  <radialGradient id="moon-halo">
+                    <stop offset="0" stop-color="#e8eefc" stop-opacity=".45"></stop>
+                    <stop offset="1" stop-color="#e8eefc" stop-opacity="0"></stop>
+                  </radialGradient>
+                  <linearGradient id="trail-day" gradientUnits="userSpaceOnUse" x1="16" y1="0" x2="184" y2="0">
+                    <stop offset="0" stop-color="#ffb84d"></stop>
+                    <stop offset=".5" stop-color="#f08a00"></stop>
+                    <stop offset="1" stop-color="#c2410c"></stop>
+                  </linearGradient>
+                  <linearGradient id="fill-day" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#ffc861" stop-opacity=".42"></stop>
+                    <stop offset="1" stop-color="#ffc861" stop-opacity=".06"></stop>
+                  </linearGradient>
+                  <linearGradient id="fill-night" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#8ea6e8" stop-opacity=".3"></stop>
+                    <stop offset="1" stop-color="#8ea6e8" stop-opacity=".04"></stop>
+                  </linearGradient>
                 </defs>
+                <path class="arc-fill" id="arc-fill" d="M16 100Z"></path>
+                <g class="stars">
+                  <circle cx="52" cy="62" r="1.5"></circle><circle cx="70" cy="44" r="1.1"></circle>
+                  <circle cx="96" cy="36" r="1.7"></circle><circle cx="127" cy="45" r="1.2"></circle>
+                  <circle cx="148" cy="63" r="1.5"></circle><circle cx="84" cy="72" r="1"></circle>
+                  <circle cx="117" cy="73" r="1.2"></circle>
+                </g>
                 <line class="arc-horizon" x1="4" y1="100" x2="196" y2="100"></line>
                 <path class="arc-path" d="M16 100A84 84 0 0 1 184 100"></path>
                 <path class="arc-trail" id="arc-trail" d="M16 100A84 84 0 0 1 184 100" pathLength="100" stroke-dasharray="0 100"></path>
                 <circle class="arc-apex" cx="100" cy="16" r="2"></circle>
                 <g id="arc-body" transform="translate(16 100)">
-                  <g class="sun-g"><circle class="sun-glow" r="13"></circle><circle class="sun" r="8"></circle></g>
-                  <g class="moon-g"><circle class="moon" r="9" mask="url(#moon-mask)"></circle></g>
+                  <g class="sun-g"><circle r="21" fill="url(#sun-halo)"></circle><circle class="sun" r="8.5" fill="url(#sun-core)"></circle></g>
+                  <g class="moon-g"><circle r="15" fill="url(#moon-halo)"></circle><path class="moon" d="M3.2-8.4A9 9 0 1 0 3.2 8.4 9.4 9.4 0 0 1 3.2-8.4z" transform="rotate(-18)"></path></g>
                 </g>
                 <text class="arc-label" id="arc-left" x="2" y="118" text-anchor="start"></text>
                 <text class="arc-label" id="arc-right" x="198" y="118" text-anchor="end"></text>
@@ -111,33 +145,64 @@
 
     <div class="settings" id="settings" hidden>
       <div class="sheet" role="dialog" aria-label="Settings">
-        <h2>Settings</h2>
-        <div class="set-row">
-          <span>Theme</span>
-          <div class="seg" data-setting="theme">
-            <button type="button" data-value="auto">Auto</button><button type="button" data-value="light">Light</button><button type="button" data-value="dark">Dark</button>
-          </div>
+        <div class="sheet-head">
+          <h2>Settings</h2>
+          <button class="done" id="settings-done" type="button">Done</button>
         </div>
-        <div class="set-row">
-          <span>Time format</span>
-          <div class="seg" data-setting="timeFormat">
-            <button type="button" data-value="12h">12h</button><button type="button" data-value="24h">24h</button>
-          </div>
+        <div class="sheet-cols">
+          <section class="sheet-col loc" aria-label="Location">
+            <h3>Location</h3>
+            <div class="loc-now"><span class="loc-name" id="loc-name"></span><span class="loc-meta" id="loc-meta"></span></div>
+            <select class="loc-select" id="loc-preset" aria-label="Built-in cities"></select>
+            <button class="btn loc-geo" id="loc-geo" type="button">Use my current location</button>
+            <p class="privacy" id="loc-privacy">Checks your location once to set your city, saves it on this device, and never tracks you again.</p>
+            <form class="loc-search" id="loc-search" autocomplete="off">
+              <input id="loc-q" type="search" placeholder="Search any city" aria-label="Search any city" maxlength="60" spellcheck="false" enterkeyhint="search" />
+              <button class="btn" type="submit">Search</button>
+            </form>
+            <p class="loc-msg" id="loc-msg" aria-live="polite"></p>
+            <div class="loc-results" id="loc-results"></div>
+          </section>
+          <section class="sheet-col" aria-label="Display">
+            <div class="set-row">
+              <span>Theme</span>
+              <div class="seg" data-setting="theme">
+                <button type="button" data-value="auto">Auto</button><button type="button" data-value="light">Light</button><button type="button" data-value="dark">Dark</button>
+              </div>
+            </div>
+            <div class="set-row">
+              <span>Time format</span>
+              <div class="seg" data-setting="timeFormat">
+                <button type="button" data-value="12h">12h</button><button type="button" data-value="24h">24h</button>
+              </div>
+            </div>
+            <div class="set-row">
+              <span>Candle lighting</span>
+              <div class="seg" data-setting="candleMins">
+                <button type="button" data-value="40">40</button><button type="button" data-value="20">20</button><button type="button" data-value="18">18</button>
+              </div>
+            </div>
+            <div class="set-row">
+              <span>Sun &amp; Moon arc</span>
+              <div class="seg" data-setting="arc">
+                <button type="button" data-value="corner">Corner</button><button type="button" data-value="background">Behind</button><button type="button" data-value="off">Off</button>
+              </div>
+            </div>
+            <div class="set-row">
+              <span>Rabbeinu Tam <small dir="rtl" lang="he">צאת ר״ת</small></span>
+              <div class="seg" data-setting="rabbeinuTam">
+                <button type="button" data-value="on">On</button><button type="button" data-value="off">Off</button>
+              </div>
+            </div>
+            <div class="set-row">
+              <span>Chatzot HaLayla <small dir="rtl" lang="he">חצות הלילה</small></span>
+              <div class="seg" data-setting="chatzotLayla">
+                <button type="button" data-value="on">On</button><button type="button" data-value="off">Off</button>
+              </div>
+            </div>
+            <p class="note" id="settings-status"></p>
+          </section>
         </div>
-        <div class="set-row">
-          <span>Candle lighting</span>
-          <div class="seg" data-setting="candleMins">
-            <button type="button" data-value="40">40 min</button><button type="button" data-value="20">20 min</button>
-          </div>
-        </div>
-        <div class="set-row">
-          <span>Sun &amp; Moon arc</span>
-          <div class="seg" data-setting="arc">
-            <button type="button" data-value="corner">Corner</button><button type="button" data-value="background">Background</button><button type="button" data-value="off">Off</button>
-          </div>
-        </div>
-        <p class="note" id="settings-status"></p>
-        <button class="done" id="settings-done" type="button">Done</button>
       </div>
     </div>
 

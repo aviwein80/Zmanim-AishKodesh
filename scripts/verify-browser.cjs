@@ -15,7 +15,18 @@
  *   4. offline restart: browser closed, relaunched with the network disabled (including the
  *      service worker's own fetches) → zmanim, dates and the sun/moon arc all render from the
  *      SW cache with zero console errors; then an in-place reload while offline (the 03:00 path)
+ *   5. night zmanim: Erev Shabbat with Rabbeinu Tam + Chatzot HaLayla = 16 rows, no overflow;
+ *      after Tzeit the hero counts down to Rabbeinu Tam, then Chatzot HaLayla (live, no reload),
+ *      then tomorrow's Alot; Chatzot HaLayla after civil midnight in summer
+ *   6. the five auto-theme sky phases (dawn / morning / afternoon / golden / night) + manual
+ *      Light / Dark overrides; colour weather icon; UP NEXT progress bar; no CSS animations
+ *   7. Settings: Location chooser + privacy note + night toggles fit; switching to New York
+ *      re-renders in America/New_York with diaspora candle lighting and New York weather, and
+ *      survives an offline reload; city search (and its offline note); one-time geolocation
+ *      (granted → named city; denied → calm message)
  *
+ * Weather / geocoding APIs are answered by local mocks (deterministic; Open-Meteo rate-limits
+ * shared CI IPs).
  * Requires Playwright (resolved globally or from node_modules). Screenshots → verify-output/.
  */
 'use strict';
@@ -53,6 +64,9 @@ const VARIANTS = [
   ['dark-24h', { theme: 'dark', timeFormat: '24h', candleMins: 40, arc: 'corner' }],
 ];
 const SETTINGS_KEY = 'zmanim-board:settings:v1';
+const LOCATION_KEY = 'zmanim-board:location:v1';
+const NEW_YORK = { name: 'New York', lat: 40.7128, lon: -74.006, tzid: 'America/New_York', il: false, defaultCandleOffset: 18 };
+const PRIVACY_NOTE = 'Checks your location once to set your city, saves it on this device, and never tracks you again.';
 const COUNTDOWN_RE = /^(\d+h \d+m|\d+m \d+s|\d+s)$/;
 
 const results = [];
@@ -203,6 +217,63 @@ async function launch(userDataDir, viewport, extra = {}) {
   });
 }
 
+/** Local stand-ins for the free APIs; every request is logged so tests can assert on it. */
+async function mockNetwork(ctx, log) {
+  const json = (route, body) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
+  await ctx.route('https://api.open-meteo.com/**', (route) => {
+    const u = new URL(route.request().url());
+    log.push(u.href);
+    if (u.searchParams.get('timezone') === 'auto') return json(route, { timezone: 'America/New_York', current: { is_day: 1 } });
+    return json(route, { current: { temperature_2m: 17.6, weather_code: 2, is_day: 1 } });
+  });
+  await ctx.route('https://geocoding-api.open-meteo.com/**', (route) => {
+    log.push(route.request().url());
+    json(route, {
+      results: [
+        { name: 'Lakewood', latitude: 40.0821, longitude: -74.2097, timezone: 'America/New_York', admin1: 'New Jersey', country: 'United States' },
+        { name: 'Lakewood', latitude: 39.7047, longitude: -105.0814, timezone: 'America/Denver', admin1: 'Colorado', country: 'United States' },
+        { name: 'Lakewood', latitude: 41.4819, longitude: -81.7982, timezone: 'America/New_York', admin1: 'Ohio', country: 'United States' },
+      ],
+    });
+  });
+  await ctx.route('https://api.bigdatacloud.net/**', (route) => {
+    log.push(route.request().url());
+    json(route, { city: 'Monsey', locality: 'Monsey', principalSubdivision: 'New York', countryName: 'United States' });
+  });
+}
+
+/** Board readout used by several checks. */
+function readBoard() {
+  const rows = [...document.querySelectorAll('#list .row:not([hidden])')];
+  return {
+    rows: rows.length,
+    ids: rows.map((r) => r.dataset.id),
+    hero: document.querySelector('#hero-name').textContent,
+    heroTime: document.querySelector('#hero-time .t-main').textContent + document.querySelector('#hero-time .t-suf').textContent,
+    tomorrow: !document.querySelector('#hero-tomorrow').hidden,
+    clock: document.querySelector('#clock .t-main').textContent + document.querySelector('#clock .t-suf').textContent,
+    city: document.querySelector('#city').textContent,
+    theme: document.documentElement.dataset.theme,
+    sky: document.documentElement.dataset.sky || null,
+    wxIcon: document.querySelector('#wx-use').getAttribute('href'),
+    wxTemp: document.querySelector('#wx-temp').textContent,
+    bar: document.querySelector('#hero-bar').style.transform,
+    candles: (document.querySelector('.row[data-id="candles"]:not([hidden]) .row-q') || {}).textContent || '',
+  };
+}
+
+/** No element may run a CSS animation or transition (24/7 board, 2 GB RAM). */
+function animatedElements() {
+  const bad = [];
+  for (const el of document.querySelectorAll('*')) {
+    const cs = getComputedStyle(el);
+    const anim = cs.animationName && cs.animationName !== 'none';
+    const trans = cs.transitionDuration.split(',').some((d) => parseFloat(d) > 0);
+    if (anim || trans) bad.push(el.id || el.className || el.tagName);
+  }
+  return bad;
+}
+
 async function verifyViewport(viewport) {
   const tag = `${viewport.width}x${viewport.height}`;
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), `zmanim-${tag}-`));
@@ -210,6 +281,8 @@ async function verifyViewport(viewport) {
 
   // ---------------------------------------------------------------- online session
   let ctx = await launch(userDataDir, viewport);
+  const netLog = [];
+  await mockNetwork(ctx, netLog);
   let page = ctx.pages()[0] || (await ctx.newPage());
   trackConsole(page, onlineErrors);
   await page.goto(URL_BASE, { waitUntil: 'load' });
@@ -251,21 +324,191 @@ async function verifyViewport(viewport) {
   }
   await page.evaluate((k) => localStorage.removeItem(k), SETTINGS_KEY);
 
+  const goAt = async (at) => {
+    await page.goto(`${URL_BASE}?at=${encodeURIComponent(at)}`, { waitUntil: 'load' });
+    await page.waitForFunction(() => document.querySelector('#hero-time .t-main').textContent.length > 0);
+    return page.evaluate(readBoard);
+  };
+
+  // ---------------------------------------------------------------- night zmanim (defaults ON)
+  let b = await goAt('2026-12-18T15:50:00+02:00');
+  let problems = await page.evaluate(auditLayout);
+  check(
+    `${tag} Erev Shabbat with Rabbeinu Tam + Chatzot HaLayla: 16 rows, zero overflow/clipping`,
+    b.rows === 16 && b.ids.slice(-2).join() === 'tzeitRT,chatzotLayla' && problems.length === 0,
+    `${b.rows} rows; ${problems.slice(0, 3).join('; ')}`,
+  );
+  await page.screenshot({ path: path.join(OUT, `${tag}-erev-shabbat-16-rows.png`) });
+
+  b = await goAt('2026-12-13T17:30:00+02:00');
+  check(`${tag} after Tzeit the hero counts down to Rabbeinu Tam`, b.hero === 'Rabbeinu Tam' && !b.tomorrow, `${b.hero} ${b.heroTime}`);
+  b = await goAt('2026-12-13T18:00:00+02:00');
+  check(`${tag} after Rabbeinu Tam the hero counts down to Chatzot HaLayla`, b.hero === 'Chatzot HaLayla' && !b.tomorrow, `${b.hero} ${b.heroTime}`);
+  await page.screenshot({ path: path.join(OUT, `${tag}-night-chatzot-halayla.png`) });
+  b = await goAt('2026-12-13T23:40:00+02:00');
+  check(`${tag} after Chatzot HaLayla the board rolls to tomorrow's Alot`, b.hero === 'Alot HaShachar' && b.tomorrow, `${b.hero} ${b.heroTime} tomorrow=${b.tomorrow}`);
+  b = await goAt('2027-06-22T00:20:00+03:00');
+  check(`${tag} summer: still counting down to Chatzot HaLayla after civil midnight`, b.hero === 'Chatzot HaLayla' && /^12:4\d/.test(b.heroTime), `${b.hero} ${b.heroTime}`);
+  // Live, without a reload: Rabbeinu Tam passes (17:50) and the hero moves on by itself.
+  b = await goAt('2026-12-13T17:49:55+02:00');
+  const liveBefore = b.hero;
+  await page.waitForFunction(() => document.querySelector('#hero-name').textContent === 'Chatzot HaLayla', null, { timeout: 9000 }).catch(() => {});
+  b = await page.evaluate(readBoard);
+  check(`${tag} live tick: Rabbeinu Tam → Chatzot HaLayla with no reload`, liveBefore === 'Rabbeinu Tam' && b.hero === 'Chatzot HaLayla', `${liveBefore} → ${b.hero}`);
+
+  // UP NEXT progress bar: transform-only, between 0 and 1, and it moves.
+  b = await goAt('2026-12-13T10:00:00+02:00');
+  const scale = (t) => Number((t.match(/scaleX\(([\d.]+)\)/) || [])[1]);
+  const s0 = scale(b.bar);
+  check(`${tag} UP NEXT progress bar shows prev → next zman progress`, s0 > 0.05 && s0 < 0.95, `${b.bar} (${b.hero})`);
+
+  // ---------------------------------------------------------------- sky phases + weather icon
+  const phases = [
+    ['dawn', '2026-12-13T05:40:00+02:00', 'light'],
+    ['morning', '2026-12-13T08:00:00+02:00', 'light'],
+    ['afternoon', '2026-12-13T13:00:00+02:00', 'light'],
+    ['golden', '2026-12-13T16:00:00+02:00', 'light'],
+    ['night', '2026-12-13T20:00:00+02:00', 'dark'],
+  ];
+  for (const [phase, at, theme] of phases) {
+    b = await goAt(at);
+    problems = await page.evaluate(auditLayout);
+    check(`${tag} sky phase ${phase} at ${at.slice(11, 16)}`, b.sky === phase && b.theme === theme && problems.length === 0, `sky=${b.sky} theme=${b.theme} ${problems.slice(0, 2).join('; ')}`);
+    await page.screenshot({ path: path.join(OUT, `${tag}-sky-${phase}.png`) });
+  }
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate(([k, t]) => localStorage.setItem(k, JSON.stringify({ theme: t })), [SETTINGS_KEY, theme]);
+    b = await goAt('2026-12-13T16:00:00+02:00');
+    check(`${tag} manual ${theme} theme overrides the sky tint`, b.theme === theme && b.sky === null, `theme=${b.theme} sky=${b.sky}`);
+  }
+  await page.evaluate((k) => localStorage.removeItem(k), SETTINGS_KEY);
+  b = await goAt('2026-12-13T13:00:00+02:00');
+  await page.waitForFunction(() => document.querySelector('#wx-temp').textContent !== '—', null, { timeout: 5000 }).catch(() => {});
+  b = await page.evaluate(readBoard);
+  check(`${tag} colour weather icon from the WMO code`, b.wxIcon === '#wx-partly' && b.wxTemp === '18°', `${b.wxIcon} ${b.wxTemp}`);
+  const animated = await page.evaluate(animatedElements);
+  check(`${tag} zero CSS animations / transitions`, animated.length === 0, animated.slice(0, 5).join(', '));
+  await page.screenshot({ path: path.join(OUT, `${tag}-daytime.png`) });
+
   // Settings sheet fits; 24h toggle updates times.
   await page.goto(`${URL_BASE}?at=${encodeURIComponent('2026-12-13T13:00:00+02:00')}`, { waitUntil: 'load' });
   await page.click('#settings-btn');
   const sheet = await page.evaluate(() => {
-    const r = document.querySelector('.sheet').getBoundingClientRect();
-    return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth;
+    const el = document.querySelector('.sheet');
+    const r = el.getBoundingClientRect();
+    return { fits: r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth, scrolls: el.scrollHeight > el.clientHeight + 1 };
   });
-  check(`${tag} settings sheet fits on screen`, sheet);
+  check(`${tag} settings sheet fits on screen without scrolling`, sheet.fits && !sheet.scrolls, JSON.stringify(sheet));
+  const sheetParts = await page.evaluate((note) => {
+    const vis = (sel) => {
+      const el = document.querySelector(sel);
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && r.bottom <= innerHeight;
+    };
+    const geo = document.querySelector('#loc-geo').getBoundingClientRect();
+    const priv = document.querySelector('#loc-privacy');
+    const pr = priv.getBoundingClientRect();
+    return {
+      location: vis('#loc-preset') && vis('#loc-geo') && vis('#loc-q') && document.querySelector('#loc-name').textContent === 'Bet Shemesh',
+      privacy: priv.textContent === note && pr.top >= geo.bottom - 1 && pr.top - geo.bottom < 20,
+      toggles: vis('[data-setting="rabbeinuTam"] [data-value="on"][aria-pressed="true"]') && vis('[data-setting="chatzotLayla"] [data-value="on"][aria-pressed="true"]'),
+      presets: document.querySelectorAll('#loc-preset option[value]:not([value=""])').length,
+    };
+  }, PRIVACY_NOTE);
+  check(`${tag} settings: location chooser with ${sheetParts.presets} built-in cities`, sheetParts.location && sheetParts.presets === 26);
+  check(`${tag} settings: privacy note right below "Use my current location"`, sheetParts.privacy);
+  check(`${tag} settings: Rabbeinu Tam + Chatzot HaLayla toggles (ON by default)`, sheetParts.toggles);
   await page.screenshot({ path: path.join(OUT, `${tag}-settings.png`) });
+  await page.click('[data-setting="rabbeinuTam"] [data-value="off"]');
+  let rowsNow = await page.evaluate(() => [...document.querySelectorAll('#list .row:not([hidden])')].map((r) => r.dataset.id));
+  const rtOff = !rowsNow.includes('tzeitRT') && rowsNow.includes('chatzotLayla');
+  await page.click('[data-setting="chatzotLayla"] [data-value="off"]');
+  rowsNow = await page.evaluate(() => [...document.querySelectorAll('#list .row:not([hidden])')].map((r) => r.dataset.id));
+  const bothOff = !rowsNow.includes('tzeitRT') && !rowsNow.includes('chatzotLayla');
+  await page.click('[data-setting="rabbeinuTam"] [data-value="on"]');
+  await page.click('[data-setting="chatzotLayla"] [data-value="on"]');
+  check(`${tag} night zmanim toggle independently`, rtOff && bothOff);
   await page.click('[data-setting="timeFormat"] [data-value="24h"]');
   const t24 = await page.textContent('.row[data-id="tzeit"] .t-main');
   await page.click('[data-setting="timeFormat"] [data-value="12h"]');
   const t12 = await page.textContent('.row[data-id="tzeit"] .t-main');
   check(`${tag} 12h/24h setting re-renders times`, /^1\d:\d\d$/.test(t24) && /^\d:\d\d$/.test(t12), `${t24} / ${t12}`);
   await page.click('#settings-done');
+
+  // ---------------------------------------------------------------- location: New York
+  await page.click('#settings-btn');
+  const nyIndex = await page.evaluate(() => [...document.querySelectorAll('#loc-preset option')].find((o) => o.textContent.startsWith('New York')).value);
+  netLog.length = 0;
+  await page.selectOption('#loc-preset', nyIndex);
+  await page.click('#settings-done');
+  await page.waitForFunction(() => document.querySelector('#city').textContent === 'New York');
+  await page.waitForFunction(() => document.querySelector('#wx-temp').textContent !== '—', null, { timeout: 5000 }).catch(() => {});
+  b = await page.evaluate(readBoard);
+  const stored = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null'), LOCATION_KEY);
+  // The simulated clock is 13:0x Jerusalem → 06:0x New York (same instant).
+  const nyClock = await page.textContent('#clock .t-main');
+  check(`${tag} New York: clock in America/New_York (06:0x AM for 13:0x Jerusalem)`, /^6:0\d$/.test(nyClock) && b.clock.endsWith('AM'), b.clock);
+  check(`${tag} New York: diaspora candle offset (18 min) + saved location`, stored && stored.name === 'New York' && stored.tzid === 'America/New_York' && stored.il === false && stored.defaultCandleOffset === 18 && (await page.evaluate((k) => JSON.parse(localStorage.getItem(k)).candleMins, SETTINGS_KEY)) === 18, JSON.stringify(stored));
+  check(`${tag} New York: weather fetched for New York, not Bet Shemesh`, netLog.some((u) => u.includes('latitude=40.7128')) && !netLog.some((u) => u.includes('latitude=31.7470')), netLog.join(' | '));
+  b = await goAt('2026-12-18T15:00:00-05:00');
+  check(`${tag} New York Erev Shabbat: 16 rows, candles 18 min`, b.rows === 16 && b.candles === '18 min', `${b.rows} rows, candles "${b.candles}"`);
+  problems = await page.evaluate(auditLayout);
+  check(`${tag} New York layout: no overflow/clipping`, problems.length === 0, problems.slice(0, 3).join('; '));
+  await page.screenshot({ path: path.join(OUT, `${tag}-new-york.png`) });
+  // Offline reload keeps New York (location + zmanim fully offline).
+  await ctx.setOffline(true);
+  const nyOfflineErrors = [];
+  trackConsole(page, nyOfflineErrors);
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => document.querySelectorAll('#list .row:not([hidden]) .t-main').length >= 13, null, { timeout: 5000 }).catch(() => {});
+  b = await page.evaluate(readBoard);
+  check(`${tag} New York survives an offline reload`, b.city === 'New York' && b.rows === 16 && b.candles === '18 min' && nyOfflineErrors.length === 0, `${b.city} ${b.rows} rows ${nyOfflineErrors.join(' | ')}`);
+  // Offline search → calm note, no request.
+  await page.click('#settings-btn');
+  await page.fill('#loc-q', 'Lakewood');
+  await page.press('#loc-q', 'Enter');
+  const offMsg = await page.textContent('#loc-msg');
+  check(`${tag} offline search shows the calm note`, offMsg === 'Search needs internet — pick from the built-in list.', offMsg);
+  await ctx.setOffline(false);
+  // Online search → results → tap saves the city.
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await page.press('#loc-q', 'Enter');
+  await page.waitForSelector('.loc-result:not([hidden])', { timeout: 3000 }).catch(() => {});
+  const results = await page.evaluate(() => [...document.querySelectorAll('.loc-result:not([hidden])')].map((r) => r.textContent));
+  await page.screenshot({ path: path.join(OUT, `${tag}-settings-search.png`) });
+  const sheetAfter = await page.evaluate(() => {
+    const el = document.querySelector('.sheet');
+    const r = el.getBoundingClientRect();
+    return r.bottom <= innerHeight && el.scrollHeight <= el.clientHeight + 1;
+  });
+  check(`${tag} city search lists results (City, Region/Country) and still fits`, results.length === 3 && results[0].includes('New Jersey, United States') && sheetAfter, results.join(' / '));
+  if (results.length) await page.click('.loc-result[data-i="0"]');
+  b = await page.evaluate(readBoard);
+  const storedLw = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null'), LOCATION_KEY);
+  check(`${tag} tapping a result saves it for offline use`, b.city === 'Lakewood' && storedLw && storedLw.name === 'Lakewood' && storedLw.il === false, JSON.stringify(storedLw));
+  await page.click('#settings-done');
+  // One-time geolocation: granted → named via reverse lookup.
+  await ctx.grantPermissions(['geolocation'], { origin: new URL(URL_BASE).origin });
+  await ctx.setGeolocation({ latitude: 41.1112, longitude: -74.0685 });
+  await page.evaluate(() => {
+    window.__geoCalls = { get: 0, watch: 0 };
+    const g = navigator.geolocation;
+    const get = g.getCurrentPosition.bind(g);
+    const watch = g.watchPosition.bind(g);
+    g.getCurrentPosition = (...a) => { window.__geoCalls.get++; return get(...a); };
+    g.watchPosition = (...a) => { window.__geoCalls.watch++; return watch(...a); };
+  });
+  await page.click('#settings-btn');
+  await page.click('#loc-geo');
+  await page.waitForFunction(() => document.querySelector('#loc-name').textContent === 'Monsey', null, { timeout: 8000 }).catch(() => {});
+  const geo = await page.evaluate((k) => ({ calls: window.__geoCalls, loc: JSON.parse(localStorage.getItem(k) || 'null'), msg: document.querySelector('#loc-msg').textContent }), LOCATION_KEY);
+  check(`${tag} "Use my current location": one getCurrentPosition, no watch, named city saved`, geo.calls.get === 1 && geo.calls.watch === 0 && geo.loc && geo.loc.name === 'Monsey' && geo.loc.tzid === 'America/New_York', JSON.stringify(geo));
+  await ctx.clearPermissions();
+  await page.click('#settings-done');
+  // Back to the default for the rest of the run.
+  await page.evaluate((k) => localStorage.removeItem(k), LOCATION_KEY);
+  await page.evaluate((k) => localStorage.removeItem(k), SETTINGS_KEY);
 
   // ---------------------------------------------------------------- tap-to-enlarge overlay
   await page.goto(URL_BASE, { waitUntil: 'load' });
@@ -305,6 +548,23 @@ async function verifyViewport(viewport) {
   await page.mouse.click(10, 10);
   await page.waitForSelector('#overlay', { state: 'hidden', timeout: 1000 });
   check(`${tag} hero tap opens the next zman; tapping anywhere dismisses early`, heroOk);
+
+  // Geolocation denied → calm one-line message (separate context, permission not granted).
+  {
+    const denyCtx = await chromium.launch().then((br) => br.newContext({ viewport, permissions: [] }).then((c) => ({ br, c })));
+    await mockNetwork(denyCtx.c, []);
+    const dp = await denyCtx.c.newPage();
+    await dp.addInitScript(() => {
+      navigator.geolocation.getCurrentPosition = (ok, fail) => setTimeout(() => fail({ code: 1, message: 'denied' }), 50);
+    });
+    await dp.goto(URL_BASE, { waitUntil: 'load' });
+    await dp.click('#settings-btn');
+    await dp.click('#loc-geo');
+    await dp.waitForFunction(() => document.querySelector('#loc-msg').textContent.length > 0, null, { timeout: 4000 }).catch(() => {});
+    const denied = await dp.evaluate(() => ({ msg: document.querySelector('#loc-msg').textContent, city: document.querySelector('#loc-name').textContent, btn: document.querySelector('#loc-geo').disabled }));
+    check(`${tag} geolocation denied → calm one-line message, location unchanged`, denied.msg === 'Location permission was declined — pick a city instead.' && denied.city === 'Bet Shemesh' && !denied.btn, JSON.stringify(denied));
+    await denyCtx.br.close();
+  }
 
   check(
     `${tag} online session console clean`,

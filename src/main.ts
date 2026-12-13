@@ -2,14 +2,17 @@ import './polyfills'; // must stay first: patches built-ins before @hebcal/core 
 import './style.css';
 import { arcProgress } from './arc';
 import { EMPTY_HEADER, getHeaderInfo, type HeaderInfo } from './calendar';
-import { DAILY_RELOAD_HOUR, DAILY_RELOAD_MIN_UPTIME_MS, LOCATION_NAME, OVERLAY_MS, SETTINGS_IDLE_MS } from './config';
-import { loadSettings, saveSettings, withSetting, type Settings } from './settings';
+import { DAILY_RELOAD_HOUR, DAILY_RELOAD_MIN_UPTIME_MS, OVERLAY_MS, SETTINGS_IDLE_MS } from './config';
+import { PRESETS, loadLocation, saveLocation, toLocation, type BoardLocation } from './location';
+import { LocationLookup, LookupError, type SearchResult } from './lookup';
+import { loadSettings, parseSettings, saveSettings, withSetting, type Settings } from './settings';
+import { phaseTheme, skyPhase } from './sky';
 import { registerServiceWorker } from './sw-register';
-import { zonedParts } from './time';
+import { setBoardTimeZone, zonedParts } from './time';
 import { BoardUI } from './ui';
 import { WakeLockKeeper } from './wakelock';
 import { WeatherService } from './weather';
-import { DayCache, getBoardState, getSolarWindow, type BoardState } from './zmanim';
+import { DayCache, getBoardState, getSolarWindow, makePlace, zmanProgress, type BoardState } from './zmanim';
 
 // Tells the inline "browser too old" watchdog in index.html that the module ran.
 (window as { __zbBoot?: boolean }).__zbBoot = true;
@@ -27,12 +30,18 @@ const startedAt = Date.now();
 // ---------------------------------------------------------------------------
 // State (all singletons; nothing here grows over time)
 // ---------------------------------------------------------------------------
-let settings: Settings = loadSettings();
-const cache = new DayCache(settings.candleMins);
+let place: BoardLocation = loadLocation();
+let settings: Settings = loadSettings(place.defaultCandleOffset);
+setBoardTimeZone(place.tzid); // every displayed time follows the chosen city, not the device
+const nightOpts = (s: Settings) => ({ rabbeinuTam: s.rabbeinuTam, chatzotLayla: s.chatzotLayla });
+const cache = new DayCache(settings.candleMins, makePlace(place), nightOpts(settings));
 const ui = new BoardUI();
 const wakeLock = new WakeLockKeeper();
 // Weather age is measured in real time (not the simulated `?at=` clock).
-const weather = new WeatherService((w) => ui.renderWeather(w, Date.now()));
+const weather = new WeatherService(place, (w) => ui.renderWeather(w, Date.now()));
+const lookup = new LocationLookup();
+/** Latest search results (at most 6), replaced on each search. */
+let searchResults: SearchResult[] = [];
 
 let state: BoardState | null = null;
 let nextRefreshAt = 0;
@@ -53,7 +62,6 @@ function refresh(now: number): void {
   state = s;
 
   const win = getSolarWindow(now, cache);
-  const isDay = win.mode === 'day';
 
   // Header (recomputed only when the civil day or the Shkiah side changes)
   const afterShkiah = now >= s.today.shkiah;
@@ -63,7 +71,7 @@ function refresh(now: number): void {
     // Fail soft: a hebcal render error must not blank the clock, list and hero below.
     let info: HeaderInfo;
     try {
-      info = getHeaderInfo(s.today.ymd, afterShkiah);
+      info = getHeaderInfo(s.today.ymd, afterShkiah, cache.place.il);
     } catch (err) {
       console.error(err);
       info = EMPTY_HEADER;
@@ -74,7 +82,13 @@ function refresh(now: number): void {
   ui.renderList(s, now, fmt);
   ui.renderHero(s, fmt);
   ui.renderArc(win, arcProgress(now, win.start, win.mid, win.end), fmt);
-  ui.applyTheme(settings.theme === 'auto' ? (isDay ? 'light' : 'dark') : settings.theme);
+  if (settings.theme === 'auto') {
+    // Five-phase sky tint from today's own zmanim; changes only at those zmanim.
+    const phase = skyPhase(now, s.today.sky);
+    ui.applyTheme(phaseTheme(phase), phase);
+  } else {
+    ui.applyTheme(settings.theme, null);
+  }
   ui.renderWeather(weather.current, Date.now());
   wakeLock.ensure();
 
@@ -105,7 +119,7 @@ function tick(): void {
     // `now < lastTickAt`: the device clock was set back (NTP/NITZ correction). nextRefreshAt
     // was computed from the old clock, so refresh now instead of freezing until it is reached.
     if (!state || now >= nextRefreshAt || now < lastTickAt) refresh(now);
-    if (state) ui.renderCountdown(state, now);
+    if (state) ui.renderCountdown(state, now, zmanProgress(state, now));
   } catch (err) {
     console.error(err);
     nextRefreshAt = 0; // force a clean full refresh next second
@@ -156,7 +170,7 @@ function closeOverlay(): void {
 // Settings
 // ---------------------------------------------------------------------------
 function settingsStatus(): string {
-  const parts = [LOCATION_NAME];
+  const parts: string[] = [];
   parts.push(
     wakeLock.supported
       ? wakeLock.active
@@ -174,9 +188,64 @@ function applySettings(next: Settings): void {
   settings = next;
   saveSettings(next);
   cache.setCandleMins(next.candleMins);
+  cache.setNight(nightOpts(next));
   ui.setArcPlacement(next.arc);
   ui.renderSettings(next, settingsStatus());
   forceRefresh();
+}
+
+/**
+ * Switch the whole board to another city: zmanim, Hebrew date, parsha and Yom Tov (Israel or
+ * diaspora), the clock's timezone, candle-lighting default and the location-scoped weather.
+ */
+function applyLocation(next: BoardLocation): void {
+  place = toLocation(next);
+  saveLocation(place);
+  setBoardTimeZone(place.tzid);
+  cache.setPlace(makePlace(place));
+  headerKey = ''; // force the header (dates, parsha, holiday) to recompute
+  weather.setLocation(place);
+  ui.renderLocation(place);
+  // The city's own candle-lighting custom becomes the setting; the user can still override it.
+  applySettings(parseSettings({ ...settings, candleMins: place.defaultCandleOffset }));
+}
+
+function showLookupError(err: unknown): void {
+  ui.setLocationMessage(err instanceof LookupError ? err.message : 'Something went wrong — pick a built-in city.', true);
+}
+
+async function useMyLocation(): Promise<void> {
+  ui.setGeoBusy(true);
+  ui.setLocationMessage('');
+  try {
+    const loc = await lookup.locate();
+    if (!loc) return; // superseded by another request
+    applyLocation(loc);
+    ui.setLocationMessage(`Location set to ${loc.name}.`);
+  } catch (err) {
+    showLookupError(err);
+  } finally {
+    ui.setGeoBusy(false);
+  }
+}
+
+async function searchCities(query: string): Promise<void> {
+  searchResults = [];
+  ui.renderSearchResults(searchResults);
+  if (!navigator.onLine) {
+    ui.setLocationMessage('Search needs internet — pick from the built-in list.');
+    return;
+  }
+  ui.setLocationMessage('Searching…');
+  try {
+    const results = await lookup.search(query);
+    if (!results) return;
+    searchResults = results;
+    ui.renderSearchResults(results);
+    ui.setLocationMessage(results.length ? 'Tap a city to use it (saved for offline use).' : 'No cities found — try another spelling.');
+  } catch (err) {
+    showLookupError(err);
+  }
 }
 
 /** The sheet covers the hero, so on an unattended board it closes itself when left idle. */
@@ -187,6 +256,8 @@ function armSettingsTimer(): void {
 
 function openSettings(): void {
   closeOverlay();
+  ui.renderLocation(place);
+  ui.setLocationMessage('');
   ui.renderSettings(settings, settingsStatus());
   ui.settingsPanel.hidden = false;
   armSettingsTimer();
@@ -195,6 +266,9 @@ function openSettings(): void {
 function closeSettings(): void {
   clearTimeout(settingsTimer);
   settingsTimer = undefined;
+  lookup.cancel();
+  ui.setGeoBusy(false);
+  if (document.activeElement === ui.locInput) ui.locInput.blur(); // drop the on-screen keyboard
   ui.settingsPanel.hidden = true;
 }
 
@@ -215,12 +289,40 @@ ui.settingsPanel.addEventListener('click', (e) => {
     return;
   }
   armSettingsTimer();
+  if (target.closest('#loc-geo')) {
+    void useMyLocation();
+    return;
+  }
+  const ri = ui.resultIndexFromEvent(target);
+  if (ri !== null) {
+    const r = searchResults[ri];
+    if (r) {
+      applyLocation(r.loc);
+      ui.setLocationMessage(`Location set to ${r.loc.name}.`);
+    }
+    return;
+  }
   const btn = target.closest<HTMLButtonElement>('.seg button');
   const seg = btn?.closest<HTMLElement>('.seg');
   if (!btn || !seg?.dataset.setting || !btn.dataset.value) return;
   const next = withSetting(settings, seg.dataset.setting, btn.dataset.value);
   if (next) applySettings(next);
 });
+ui.locSelect.addEventListener('change', () => {
+  armSettingsTimer();
+  const p = PRESETS[Number(ui.locSelect.value)];
+  if (ui.locSelect.value !== '' && p) {
+    applyLocation(p);
+    ui.setLocationMessage(`Location set to ${p.name}.`);
+  }
+});
+ui.locForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  armSettingsTimer();
+  void searchCities(ui.locInput.value);
+});
+// Typing counts as activity: keep the sheet open while the user types.
+ui.locInput.addEventListener('input', armSettingsTimer);
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     closeOverlay();
@@ -239,6 +341,7 @@ document.addEventListener('visibilitychange', () => {
 // Boot
 // ---------------------------------------------------------------------------
 ui.setArcPlacement(settings.arc);
+ui.renderLocation(place);
 forceRefresh();
 weather.start();
 wakeLock.start();
