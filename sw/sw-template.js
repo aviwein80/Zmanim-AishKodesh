@@ -27,8 +27,11 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
-  if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  // Music mode: Spotify (player page, audio, images, APIs) is never intercepted or cached —
+  // no respondWith, so the browser handles it exactly as if there were no service worker.
+  if (/(^|\.)(spotify\.com|spotifycdn\.com|scdn\.co|spotify\.link)$/i.test(url.hostname)) return;
+  if (req.method !== 'GET') return;
   // Only our own scope; weather (api.open-meteo.com) goes straight to the network.
   if (url.origin !== self.location.origin || !url.href.startsWith(BASE)) return;
 

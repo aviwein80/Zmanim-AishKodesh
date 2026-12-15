@@ -34,6 +34,7 @@
   --bar-track: rgba(154, 67, 0, 0.16);
   /* Shul card: a cool teal accent, so minyanim never read as the warm UP NEXT zman */
   --shul: #1d5f78;
+  --shul-ink: #ffffff;
   --shul-next-bg: #1d5f78;
   --shul-next-ink: #ffffff;
   --wx-cloud: #e6ebf1;
@@ -67,6 +68,7 @@
   --scrim: rgba(0, 0, 0, 0.72);
   --bar-track: rgba(235, 187, 104, 0.16);
   --shul: #7fc3dc;
+  --shul-ink: #0b1a22;
   --shul-next-bg: #173246;
   --shul-next-ink: #d6eef8;
   --wx-cloud: #d4dce6;
@@ -280,8 +282,43 @@ body {
   margin-left: 1.9rem;
 }
 
+.hdr > .hdr-music {
+  margin-left: 1.1rem;
+}
+
 .hdr > .hdr-gear {
-  margin-left: 1rem;
+  margin-left: 0.35rem;
+}
+
+/* Music mode toggle: a 44 px+ touch target; filled while Music mode is on. */
+.hdr-btn {
+  flex: none;
+  width: 3.2rem;
+  height: 3.2rem;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.78rem;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.hdr-btn svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hdr-btn[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
 .hdr-wx > * + * {
@@ -1355,7 +1392,8 @@ body {
 
 .btn,
 .loc-select,
-.loc-search input {
+.loc-search input,
+.music-form input {
   min-height: 2.3rem;
   border: 1px solid var(--line);
   border-radius: 0.55rem;
@@ -1551,4 +1589,382 @@ body {
   font-size: 1.2rem;
   font-weight: 700;
   text-align: center;
+}
+
+/* ---------------------------------------------------------------- settings → Music */
+.sheet-music {
+  display: flex;
+  align-items: flex-start;
+  margin-top: 0.3rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--line);
+}
+
+.sheet-music h3 {
+  flex: none;
+  margin: 0.5rem 0 0;
+}
+
+.music-set {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-left: 1rem;
+}
+
+.music-form {
+  display: flex;
+  margin: 0;
+}
+
+.music-form input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 0.6rem;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.music-form > * + * {
+  margin-left: 0.4rem;
+}
+
+/* Opened from the Music side's "Add a Spotify link": the box is highlighted (static, no motion). */
+.sheet-music.is-target .music-form input {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.music-msg {
+  min-height: 1em;
+  margin: 0.25rem 0 0;
+  font-size: 0.74rem;
+  line-height: 1.2;
+  color: var(--muted);
+}
+
+.music-msg.is-error {
+  color: var(--accent);
+  font-weight: 650;
+}
+
+/* ---------------------------------------------------------------- Music mode
+ * One attribute (<html data-view="music">) switches the layout: slim zmanim column (clock,
+ * UP NEXT, next minyan) on the left third, the Spotify player on the right two thirds.
+ * Nothing moves or animates; the board's own nodes are reused, only restyled. */
+.minyan,
+.music {
+  display: none;
+}
+
+:root[data-view='music'] .main {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+}
+
+:root[data-view='music'] .list,
+:root[data-view='music'] .shuls,
+:root[data-view='music'] .arc,
+:root[data-view='music'] .hero-bar,
+:root[data-view='music'] .hero-alt {
+  display: none;
+}
+
+/* The live clock stays the biggest time in the column (sized to a third of the width). */
+:root[data-view='music'] .now {
+  font-size: 9.2vw;
+  font-size: min(6.3rem, 9.2vw, 17vh);
+}
+
+/* UP NEXT and the next minyan share the rest of the column, content centred. */
+:root[data-view='music'] .hero {
+  flex: 1 1 0;
+  min-height: 0;
+  justify-content: center;
+}
+
+:root[data-view='music'] .hero-name {
+  font-size: 1.35rem;
+  white-space: normal;
+}
+
+:root[data-view='music'] .hero-name .q {
+  white-space: nowrap;
+}
+
+:root[data-view='music'] .hero-foot {
+  margin-top: 0.25rem;
+}
+
+:root[data-view='music'] .hero-time,
+.minyan-time {
+  font-size: 6vw;
+  font-size: min(3.7rem, 6vw);
+}
+
+:root[data-view='music'] .hero-countdown,
+.minyan-countdown {
+  margin-top: 0.2rem;
+  font-size: 1.6rem;
+}
+
+:root[data-view='music'] .minyan {
+  display: flex;
+}
+
+.minyan {
+  flex: 1 1 0;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  margin-top: 0.42rem;
+  padding: 0.42rem 0.8rem 0.45rem 1rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  box-shadow: inset 5px 0 0 var(--shul);
+  overflow: hidden;
+  cursor: pointer;
+  outline: none;
+}
+
+.minyan:focus-visible {
+  box-shadow: inset 5px 0 0 var(--shul), inset 0 0 0 2px var(--shul);
+}
+
+.minyan-eyebrow {
+  display: flex;
+  align-items: center;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.minyan-badge {
+  background: var(--shul);
+  color: var(--shul-ink);
+}
+
+.minyan-shul {
+  margin-left: auto;
+  padding-left: 0.6rem;
+  font-size: 1.1em;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+}
+
+.minyan-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.minyan-name {
+  margin-top: 0.22rem;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.12;
+}
+
+.minyan-tag {
+  display: inline-block;
+  margin-left: 0.45rem;
+  font-size: 0.52em;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--muted);
+  vertical-align: 0.15em;
+}
+
+.minyan-time {
+  margin-top: 0.25rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--shul);
+}
+
+.minyan-time .t-suf {
+  font-size: 0.36em;
+  margin-left: 0.15em;
+  letter-spacing: 0;
+  font-weight: 700;
+}
+
+.minyan-countdown {
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.minyan-countdown .lbl {
+  font-size: 0.6em;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--shul);
+}
+
+.minyan-note {
+  margin-top: 0.2rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--muted);
+}
+
+.minyan-note:empty {
+  display: none;
+}
+
+.minyan-msg {
+  display: none;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+}
+
+.minyan[data-state='msg'] .minyan-body {
+  display: none;
+}
+
+.minyan[data-state='msg'] .minyan-msg {
+  display: flex;
+}
+
+.minyan-msg-title {
+  margin-top: 0.3rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.minyan-msg-sub {
+  margin-top: 0.2rem;
+  font-size: 0.76rem;
+  line-height: 1.25;
+  color: var(--muted);
+}
+
+.minyan-eyebrow > * + * {
+  margin-left: 0.6rem;
+}
+
+/* Right two thirds: the Spotify embed fills the stage; under it a quiet hint + Back to board. */
+:root[data-view='music'] .music {
+  display: flex;
+}
+
+.music {
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.music-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.music[data-stage='player'] .music-stage {
+  border-color: transparent;
+  background: transparent;
+}
+
+.music-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 12px;
+}
+
+.music-note {
+  display: none;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem 1.5rem;
+  text-align: center;
+}
+
+.music[data-stage='empty'] .music-empty,
+.music[data-stage='offline'] .music-offline {
+  display: flex;
+}
+
+.music-icon {
+  width: 3rem;
+  height: 3rem;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.music-title {
+  margin: 0.5rem 0 0;
+  font-size: 1.4rem;
+  font-weight: 750;
+}
+
+.music-sub {
+  max-width: 26rem;
+  margin: 0.3rem 0 0;
+  font-size: 0.95rem;
+  line-height: 1.3;
+  color: var(--muted);
+}
+
+.music-setup {
+  min-height: 44px;
+  margin-top: 0.9rem;
+  padding: 0 1.3rem;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+.music-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  margin-top: 0.4rem;
+}
+
+.music-hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.25;
+  color: var(--muted);
+}
+
+.music-back {
+  flex: none;
+  min-height: 44px;
+  margin-left: 0.6rem;
+  padding: 0 1rem;
+  border-color: var(--accent);
+  background: var(--panel);
+  color: var(--accent);
+  font-weight: 700;
 }

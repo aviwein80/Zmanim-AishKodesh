@@ -5,12 +5,15 @@ import { EMPTY_HEADER, getHeaderInfo, type HeaderInfo } from './calendar';
 import { DAILY_RELOAD_HOUR, DAILY_RELOAD_MIN_UPTIME_MS, OVERLAY_MS, SETTINGS_IDLE_MS, SHUL_OVERLAY_MS } from './config';
 import { PRESETS, loadLocation, saveLocation, toLocation, type BoardLocation } from './location';
 import { LocationLookup, LookupError, type SearchResult } from './lookup';
+import { loadMusicPrefs, saveMusicPrefs, type BoardView, type MusicPrefs } from './music';
+import { MusicPlayer } from './music-ui';
 import { loadSettings, parseSettings, saveSettings, withSetting, type Settings } from './settings';
 import { phaseTheme, skyPhase } from './sky';
 import { registerServiceWorker } from './sw-register';
-import { getShulCard, getShulOverlay } from './shul';
+import { getNextMinyan, getShulCard, getShulOverlay } from './shul';
 import { ShulService } from './shul-service';
-import { ShulUI, type ShulCardState } from './shul-ui';
+import { ShulUI, type MinyanCardState, type ShulCardState } from './shul-ui';
+import { parseSpotifyLink, type SpotifyLink } from './spotify';
 import { setBoardTimeZone, zonedParts } from './time';
 import { BoardUI } from './ui';
 import { WakeLockKeeper } from './wakelock';
@@ -46,6 +49,11 @@ const wakeLock = new WakeLockKeeper();
 // Weather age is measured in real time (not the simulated `?at=` clock).
 const weather = new WeatherService(place, (w) => ui.renderWeather(w, Date.now()));
 const lookup = new LocationLookup();
+/** Music mode on/off + the saved Spotify link (own localStorage key). */
+let music: MusicPrefs = loadMusicPrefs();
+const player = new MusicPlayer();
+/** Music mode: start of the next minyan shown in the slim card (NaN when none). */
+let minyanNext = NaN;
 /** Latest search results (at most 6), replaced on each search. */
 let searchResults: SearchResult[] = [];
 
@@ -88,6 +96,7 @@ function refresh(now: number): void {
   ui.renderClock(now, fmt);
   ui.renderList(s, now, fmt);
   ui.renderHero(s, fmt);
+  ui.fitHeroHebrew(music.view === 'music');
   ui.renderArc(win, arcProgress(now, win.start, win.mid, win.end), fmt);
   if (settings.theme === 'auto') {
     // Five-phase sky tint from today's own zmanim; changes only at those zmanim.
@@ -110,6 +119,36 @@ function refresh(now: number): void {
   } catch (err) {
     console.error(err);
   }
+  try {
+    renderMinyan(now);
+  } catch (err) {
+    console.error(err);
+    minyanNext = NaN;
+  }
+}
+
+/** Music mode's slim column: the next minyan at the first shul (same shul module as the cards). */
+function renderMinyan(now: number): void {
+  if (music.view !== 'music') {
+    minyanNext = NaN;
+    return;
+  }
+  const slot = shuls.slot(0);
+  let st: MinyanCardState;
+  if (slot.status === 'ready') {
+    st = { kind: 'view', schedule: slot.cache.schedule, view: getNextMinyan(slot.cache, now) };
+  } else if (slot.status === 'loading') {
+    st = { kind: 'msg', title: 'Loading shul times…', sub: '' };
+  } else if (slot.status === 'empty') {
+    st = { kind: 'msg', title: 'No shul schedule', sub: 'shuls/index.json lists no shuls.' };
+  } else {
+    st = {
+      kind: 'msg',
+      title: 'Shul times unavailable',
+      sub: navigator.onLine ? 'Trying again shortly.' : 'Offline — they load when the connection is back.',
+    };
+  }
+  minyanNext = shulUi.renderMinyan(st, now, settings.timeFormat);
 }
 
 /** Shul card(s): 1 Shul = next 4 minyanim / the whole Shabbat; 2 Shuls = next 2 each. */
@@ -164,6 +203,7 @@ function tick(): void {
     // was computed from the old clock, so refresh now instead of freezing until it is reached.
     if (!state || now >= nextRefreshAt || now < lastTickAt) refresh(now);
     if (state) ui.renderCountdown(state, now, zmanProgress(state, now));
+    if (Number.isFinite(minyanNext)) shulUi.renderMinyanCountdown(minyanNext - now);
   } catch (err) {
     console.error(err);
     nextRefreshAt = 0; // force a clean full refresh next second
@@ -227,6 +267,44 @@ function closeShulOverlay(): void {
   clearTimeout(shulOverlayTimer);
   shulOverlayTimer = undefined;
   shulUi.closeOverlay();
+}
+
+// ---------------------------------------------------------------------------
+// Music mode
+// ---------------------------------------------------------------------------
+/** Board ⇄ Music mode. Saved at once, so a reload (incl. the 03:00 one) keeps it. */
+function applyView(view: BoardView): void {
+  music = { ...music, view };
+  saveMusicPrefs(music);
+  ui.setView(view);
+  player.setActive(view === 'music'); // creates / fully removes the Spotify iframe
+  forceRefresh();
+}
+
+function musicIdleMessage(link: SpotifyLink | null): string {
+  return link
+    ? `Saved: Spotify ${link.label.toLowerCase()}. Paste a new link to change it, or clear the box and Save.`
+    : 'Playlist, album, song, artist, podcast or episode links all work.';
+}
+
+/** Settings → Music: validate, normalise, save; a calm one-line message when not recognised. */
+function saveMusicLink(text: string): void {
+  const r = parseSpotifyLink(text);
+  if (r.ok) {
+    music = { ...music, link: r.link };
+    saveMusicPrefs(music);
+    player.setLink(r.link);
+    const where = music.view === 'music' ? 'it is on the Music side now.' : 'tap ♪ in the top bar to play it.';
+    ui.renderMusicSettings(r.link.shareUrl, `Saved: Spotify ${r.link.label.toLowerCase()} — ${where}`);
+  } else if (r.reason === 'empty') {
+    const had = music.link !== null;
+    music = { ...music, link: null };
+    saveMusicPrefs(music);
+    player.setLink(null);
+    ui.renderMusicSettings('', had ? 'Spotify link removed.' : musicIdleMessage(null));
+  } else {
+    ui.renderMusicSettings('', r.message, true, true); // keep what they pasted so they can fix it
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -317,13 +395,20 @@ function armSettingsTimer(): void {
   settingsTimer = setTimeout(closeSettings, SETTINGS_IDLE_MS);
 }
 
-function openSettings(): void {
+function openSettings(focusMusic = false): void {
   closeOverlay();
   closeShulOverlay();
   ui.renderLocation(place);
   ui.setLocationMessage('');
   ui.renderSettings(settings, settingsStatus());
+  ui.renderMusicSettings(music.link ? music.link.shareUrl : '', musicIdleMessage(music.link));
+  ui.musicSettings.classList.toggle('is-target', focusMusic);
   ui.settingsPanel.hidden = false;
+  if (focusMusic) {
+    // Straight to the Music box (from the Music side's empty state): ready to paste.
+    ui.musicSettings.scrollIntoView({ block: 'nearest' });
+    ui.musicInput.focus();
+  }
   armSettingsTimer();
 }
 
@@ -332,7 +417,8 @@ function closeSettings(): void {
   settingsTimer = undefined;
   lookup.cancel();
   ui.setGeoBusy(false);
-  if (document.activeElement === ui.locInput) ui.locInput.blur(); // drop the on-screen keyboard
+  // Drop the on-screen keyboard.
+  if (document.activeElement === ui.locInput || document.activeElement === ui.musicInput) (document.activeElement as HTMLElement).blur();
   ui.settingsPanel.hidden = true;
 }
 
@@ -392,6 +478,27 @@ ui.locForm.addEventListener('submit', (e) => {
 });
 // Typing counts as activity: keep the sheet open while the user types.
 ui.locInput.addEventListener('input', armSettingsTimer);
+ui.musicForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  armSettingsTimer();
+  saveMusicLink(ui.musicInput.value);
+});
+// A pasted link that is recognised is saved straight away (no need to find "Save").
+ui.musicInput.addEventListener('input', () => {
+  armSettingsTimer();
+  const r = parseSpotifyLink(ui.musicInput.value);
+  if (r.ok && r.link.shareUrl !== music.link?.shareUrl) saveMusicLink(ui.musicInput.value);
+});
+ui.musicBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  applyView(music.view === 'music' ? 'board' : 'music');
+});
+player.pane.addEventListener('click', (e) => {
+  const target = e.target instanceof Element ? e.target : null;
+  if (target?.closest('#music-back')) applyView('board');
+  else if (target?.closest('#music-setup')) openSettings(true);
+});
+shulUi.minyan.addEventListener('click', () => openShulOverlay(0));
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     closeOverlay();
@@ -402,6 +509,7 @@ document.addEventListener('keydown', (e) => {
     if (el === ui.hero) openOverlayFor(state?.next.id ?? null);
     else if (el instanceof HTMLElement && el.classList.contains('row')) openOverlayFor(el.dataset.id ?? null);
     else if (el instanceof HTMLElement && el.classList.contains('shul-card')) openShulOverlay(shulUi.slotFromEvent(el));
+    else if (el === shulUi.minyan) openShulOverlay(0);
   }
 });
 document.addEventListener('visibilitychange', () => {
@@ -413,6 +521,10 @@ document.addEventListener('visibilitychange', () => {
 // ---------------------------------------------------------------------------
 ui.setArcPlacement(settings.arc);
 ui.renderLocation(place);
+ui.setView(music.view);
+player.start();
+player.setLink(music.link);
+player.setActive(music.view === 'music');
 forceRefresh();
 shuls.start();
 weather.start();

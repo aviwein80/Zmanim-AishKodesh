@@ -469,6 +469,68 @@ export function getShulCard(cache: ShulDayCache, now: number, maxItems: number, 
   return { status: 'ok', mode: 'list', context, items, tags, nextIndex: 0 };
 }
 
+/** Music mode's slim column: the single next minyan at the first shul. */
+export interface NextMinyanView {
+  status: ShulStatus;
+  /** The next upcoming minyan (never a flagged one), or null when none */
+  item: ShulItem | null;
+  /** '' today, "Tomorrow", "Shabbat" or a short weekday */
+  tag: string;
+  /** e.g. "Vayigash week", "Erev Shabbat Vayigash", "Shabbat Vayigash", "Asara B'Tevet · Fast" */
+  context: string;
+  /** A flagged ("check") minyan that falls before `item` and was skipped, or null */
+  skipped: ShulItem | null;
+}
+
+function minyanContext(day: ShulDay): string {
+  if (day.special) return `${day.special.name}${day.special.kind === 'fast' ? ' · Fast' : ''}`;
+  if (day.kind === 'shabbat') return `Shabbat ${day.weekKey}`;
+  if (day.kind === 'friday') return `Erev Shabbat ${day.weekKey}`;
+  return `${day.weekKey} week`;
+}
+
+/**
+ * The next minyan, chronologically, across today and the next two days — built from the same
+ * resolved shul days as the cards (Friday Shacharit / Mincha Gedola / Kabbalat Shabbat, the
+ * Shabbat column, special days replacing roles, netz minyanim, "**" days). Flagged values are
+ * never "next": they are skipped and reported in `skipped` so the card can say "check".
+ * Nothing in the schedule → 'outdated' / 'notyet', exactly like getShulCard().
+ */
+export function getNextMinyan(cache: ShulDayCache, now: number): NextMinyanView {
+  const s = cache.schedule;
+  const today = civilDate(now, s.location.tzid);
+  const todayKey = ymdKey(today);
+  let skipped: ShulItem | null = null;
+  for (let d = 0; d < 3; d++) {
+    const ymd = d === 0 ? today : addDays(today, d);
+    const day = cache.get(ymd);
+    if (!day) continue;
+    for (const it of day.items) {
+      if (it.time <= now) continue;
+      if (it.flagged) {
+        if (!skipped) skipped = it;
+        continue;
+      }
+      const tag = d === 0 ? '' : weekday(ymd) === 6 ? 'Shabbat' : dayTag(today, ymd);
+      return { status: 'ok', item: it, tag, context: minyanContext(day), skipped };
+    }
+  }
+  const status: ShulStatus = todayKey > s.validThrough || todayKey >= s.validFrom ? 'outdated' : 'notyet';
+  return { status, item: null, tag: '', context: '', skipped: null };
+}
+
+/** Short "**" note for the slim card (the full text is in the expanded shul card). */
+export const MARKED_NOTE = '** May differ today — check the shul’s notice';
+
+/** Text of the slim card's small note line (pure, unit-tested). */
+export function minyanNote(view: NextMinyanView, otherZone: boolean): string {
+  const parts: string[] = [];
+  if (view.context) parts.push(otherZone ? `${view.context} · local time` : view.context);
+  if (view.item?.marked) parts.push(MARKED_NOTE);
+  if (view.skipped) parts.push(`${view.skipped.label}: sheet says ${view.skipped.sheetTime} — check with the shul.`);
+  return parts.join(' · ');
+}
+
 export interface ShulColumn {
   title: string;
   items: ShulItem[];

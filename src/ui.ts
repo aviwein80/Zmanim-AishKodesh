@@ -3,6 +3,7 @@ import type { HeaderInfo } from './calendar';
 import { WEATHER_STALE_MS } from './config';
 import { PRESETS, type BoardLocation } from './location';
 import type { SearchResult } from './lookup';
+import type { BoardView } from './music';
 import { settingValue, type ArcPlacement, type Settings } from './settings';
 import type { SkyPhase } from './sky';
 import { formatCountdown, formatGregorian, formatTime, type TimeFormat } from './time';
@@ -108,6 +109,7 @@ export class BoardUI {
   readonly overlay = $('overlay');
   readonly settingsPanel = $('settings');
   readonly settingsBtn = $('settings-btn');
+  readonly musicBtn = $('music-btn');
 
   private readonly clock = timeEl($('clock'));
   private readonly hebHe = $('heb-he');
@@ -128,6 +130,7 @@ export class BoardUI {
   private readonly heroName = $('hero-name');
   private readonly heroQ = $('hero-q');
   private readonly heroHe = $('hero-he');
+  private readonly heroEyebrow = this.hero.querySelector<HTMLElement>('.hero-eyebrow')!;
   private readonly heroTime = timeEl($('hero-time'));
   private readonly heroCd = $('hero-cd');
   private readonly heroBar = $('hero-bar');
@@ -160,6 +163,11 @@ export class BoardUI {
   private readonly locMeta = $('loc-meta');
   private readonly locMsg = $('loc-msg');
   private readonly resultBtns: { btn: HTMLButtonElement; name: HTMLElement; sub: HTMLElement }[] = [];
+
+  readonly musicSettings = $('music-settings');
+  readonly musicForm = $('music-form') as HTMLFormElement;
+  readonly musicInput = $('music-link') as HTMLInputElement;
+  private readonly musicMsg = $('music-msg');
 
   private readonly rows = new Map<ZmanId, RowRefs>();
   /** The zman currently enlarged in the overlay (null when closed). */
@@ -293,6 +301,33 @@ export class BoardUI {
       this.heroBar.style.transform = barTransform(step);
     }
     if (this.overlayZman) this.renderOverlayRel(this.overlayZman, now);
+  }
+
+  /** Normal board or Music mode: one attribute on <html> switches the layout (CSS only). */
+  setView(view: BoardView): void {
+    if (this.root.dataset.view !== view) this.root.dataset.view = view;
+    const music = view === 'music';
+    setAttr(this.musicBtn, 'aria-pressed', String(music));
+    setAttr(this.musicBtn, 'aria-label', music ? 'Back to board' : 'Music mode');
+    setAttr(this.musicBtn, 'title', music ? 'Back to board' : 'Music mode');
+  }
+
+  /**
+   * Music mode's slim UP NEXT card shows the Hebrew name only if it fits next to the badges.
+   * One layout read per full refresh (minute / zman boundaries), never per second.
+   */
+  fitHeroHebrew(music: boolean): void {
+    if (this.heroHe.hidden) this.heroHe.hidden = false;
+    if (!music) return;
+    const e = this.heroEyebrow;
+    if (e.scrollWidth > e.clientWidth + 1) this.heroHe.hidden = true;
+  }
+
+  /** Settings → Music: the saved link in the box (unless the user is editing it) + one line. */
+  renderMusicSettings(shareUrl: string, message: string, isError = false, keepInput = false): void {
+    if (!keepInput && this.musicInput.value !== shareUrl) this.musicInput.value = shareUrl;
+    setText(this.musicMsg, message);
+    this.musicMsg.classList.toggle('is-error', isError);
   }
 
   setArcPlacement(p: ArcPlacement): void {

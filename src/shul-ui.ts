@@ -1,6 +1,16 @@
-import { formatUpdated, shulRows, type ShulCardView, type ShulColumn, type ShulItem, type ShulOverlayView, type ShulSchedule } from './shul';
+import {
+  formatUpdated,
+  minyanNote,
+  shulRows,
+  type NextMinyanView,
+  type ShulCardView,
+  type ShulColumn,
+  type ShulItem,
+  type ShulOverlayView,
+  type ShulSchedule,
+} from './shul';
 import type { ShulMode } from './settings';
-import { formatCountdownMinutes, formatTimeIn, getBoardTimeZone, type TimeFormat } from './time';
+import { formatCountdown, formatCountdownMinutes, formatTimeIn, getBoardTimeZone, type TimeFormat } from './time';
 
 /** Row slots per card (Shabbat grid: Kabbalat Shabbat + 6 Shabbat minyanim, plus one spare). */
 const CARD_ROWS = 8;
@@ -68,6 +78,12 @@ export type ShulCardState =
   /** 2-shul mode with a single shul listed: a calm "slot ready" card */
   | { kind: 'placeholder' };
 
+/** What Music mode's slim "next minyan" card shows. */
+export type MinyanCardState =
+  | { kind: 'view'; schedule: ShulSchedule; view: NextMinyanView }
+  | { kind: 'msg'; title: string; sub: string };
+
+
 /**
  * Owns the shul card(s) and the expanded shul card. Every node is created once (constructor);
  * renderers only change text, attributes and classes.
@@ -85,6 +101,18 @@ export class ShulUI {
   private readonly ovCols: OvColRefs[];
   /** Slot whose expanded card is open, -1 when closed. */
   overlaySlot = -1;
+
+  /** Music mode: the slim next-minyan card (slot 0). */
+  readonly minyan = $('minyan');
+  private readonly mnShul = $('minyan-shul');
+  private readonly mnLabel = $('minyan-label');
+  private readonly mnTag = $('minyan-tag');
+  private readonly mnMain = this.minyan.querySelector<HTMLElement>('.minyan-time .t-main')!;
+  private readonly mnSuf = this.minyan.querySelector<HTMLElement>('.minyan-time .t-suf')!;
+  private readonly mnCd = $('minyan-cd');
+  private readonly mnNote = $('minyan-note');
+  private readonly mnMsgTitle = $('minyan-msg-title');
+  private readonly mnMsgSub = $('minyan-msg-sub');
 
   constructor() {
     for (const el of this.shuls.querySelectorAll<HTMLElement>('.shul-card')) {
@@ -225,6 +253,49 @@ export class ShulUI {
       r.li.classList.toggle('is-past', row.isPast);
       r.li.classList.toggle('is-flagged', row.flagged);
     }
+  }
+
+  /**
+   * Music mode's slim card: the single next minyan (name, time, countdown) or a calm message.
+   * Returns the next minyan's start (ms) for the 1-second countdown, NaN when there is none.
+   */
+  renderMinyan(state: MinyanCardState, now: number, fmt: TimeFormat): number {
+    if (state.kind === 'msg') {
+      setAttr(this.minyan, 'data-state', 'msg');
+      setText(this.mnShul, '');
+      setText(this.mnMsgTitle, state.title);
+      setText(this.mnMsgSub, state.sub);
+      return NaN;
+    }
+    const { schedule, view } = state;
+    setText(this.mnShul, schedule.name);
+    setAttr(this.minyan, 'aria-label', `Next minyan at ${schedule.name}`);
+    const it = view.item;
+    if (view.status !== 'ok' || !it) {
+      setAttr(this.minyan, 'data-state', 'msg');
+      setText(this.mnMsgTitle, view.status === 'notyet' ? 'Schedule not started yet' : 'Schedule out of date');
+      setText(
+        this.mnMsgSub,
+        view.status === 'notyet'
+          ? `This sheet starts ${schedule.validFrom}.`
+          : `The ${schedule.seasonTitle || 'current'} sheet ended ${schedule.validThrough} — the next update brings the new times.`,
+      );
+      return NaN;
+    }
+    setAttr(this.minyan, 'data-state', 'ok');
+    setText(this.mnLabel, it.marked ? `${it.label} **` : it.label);
+    setText(this.mnTag, view.tag);
+    const t = formatTimeIn(it.time, fmt, schedule.location.tzid);
+    setText(this.mnMain, t.main);
+    setText(this.mnSuf, t.suffix);
+    setText(this.mnNote, minyanNote(view, schedule.location.tzid !== getBoardTimeZone()));
+    this.renderMinyanCountdown(it.time - now);
+    return it.time;
+  }
+
+  /** Every second while Music mode is on: "1h 12m" / "22m 59s" / "45s", as UP NEXT. */
+  renderMinyanCountdown(ms: number): void {
+    setText(this.mnCd, formatCountdown(Math.max(0, ms)));
   }
 
   openOverlay(slot: number, schedule: ShulSchedule, view: ShulOverlayView, now: number, fmt: TimeFormat): void {

@@ -26,6 +26,7 @@
       <symbol id="wx-rain" viewBox="0 0 24 24"><path d="M7 15h10.6a4.1 4.1 0 0 0 .5-8.2A6 6 0 0 0 6.2 6.1 4.5 4.5 0 0 0 7 15z" style="fill:var(--wx-cloud);stroke:var(--wx-edge)" stroke-width="1.1" stroke-linejoin="round"/><path d="M8.4 17.6l-1.1 2.8M12.4 17.6l-1.1 2.8M16.4 17.6l-1.1 2.8" stroke="#2f80ed" stroke-width="2" stroke-linecap="round" fill="none"/></symbol>
       <symbol id="wx-snow" viewBox="0 0 24 24"><path d="M7 15h10.6a4.1 4.1 0 0 0 .5-8.2A6 6 0 0 0 6.2 6.1 4.5 4.5 0 0 0 7 15z" style="fill:var(--wx-cloud);stroke:var(--wx-edge)" stroke-width="1.1" stroke-linejoin="round"/><circle cx="8.3" cy="18.4" r="1.3" fill="#7cc4ff"/><circle cx="12.2" cy="20.6" r="1.3" fill="#7cc4ff"/><circle cx="16.1" cy="18.4" r="1.3" fill="#7cc4ff"/></symbol>
       <symbol id="wx-storm" viewBox="0 0 24 24"><path d="M7 15h10.6a4.1 4.1 0 0 0 .5-8.2A6 6 0 0 0 6.2 6.1 4.5 4.5 0 0 0 7 15z" style="fill:var(--wx-storm);stroke:var(--wx-edge)" stroke-width="1.1" stroke-linejoin="round"/><path d="M12.9 13.2l-3 4.6h3l-1.9 4.6 5-6.2h-3.1l1.6-3z" fill="#facc15" stroke="#b7791f" stroke-width=".8" stroke-linejoin="round"/></symbol>
+      <symbol id="ic-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
       <symbol id="ic-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
     </svg>
 
@@ -50,6 +51,10 @@
             <div class="l2 city" id="city"></div>
           </div>
         </div>
+        <!-- Music mode toggle: Spotify player next to a slim zmanim column. -->
+        <button class="hdr-btn hdr-music" id="music-btn" type="button" aria-label="Music mode" aria-pressed="false">
+          <svg aria-hidden="true"><use href="#ic-music"></use></svg>
+        </button>
         <button class="hdr-gear" id="settings-btn" type="button" aria-label="Settings">
           <svg aria-hidden="true"><use href="#ic-gear"></use></svg>
         </button>
@@ -121,6 +126,17 @@
               </svg>
             </div>
           </section>
+          <!-- Music mode only: the next Aish Kodesh minyan (tap = expanded shul card). -->
+          <section class="minyan" id="minyan" data-state="msg" role="button" tabindex="0" aria-label="Next minyan">
+            <div class="minyan-eyebrow"><span class="badge minyan-badge">Next minyan</span><span class="minyan-shul" id="minyan-shul"></span></div>
+            <div class="minyan-body">
+              <div class="minyan-name"><span id="minyan-label"></span><span class="minyan-tag" id="minyan-tag"></span></div>
+              <div class="minyan-time"><span class="t-main"></span><span class="t-suf"></span></div>
+              <div class="minyan-countdown"><span class="lbl">in</span> <span id="minyan-cd"></span></div>
+              <div class="minyan-note" id="minyan-note"></div>
+            </div>
+            <div class="minyan-msg"><span class="minyan-msg-title" id="minyan-msg-title">Loading shul times…</span><span class="minyan-msg-sub" id="minyan-msg-sub"></span></div>
+          </section>
           <!-- Shul davening times: one full-width card, or two side by side (Settings → Shul display). -->
           <section class="shuls" id="shuls" data-mode="1" aria-label="Shul davening times">
             <div class="shul-card" id="shul-0" data-slot="0" data-state="msg" role="button" tabindex="0">
@@ -137,6 +153,28 @@
         </div>
 
         <ol class="list" id="list" aria-label="Today's zmanim"></ol>
+
+        <!-- Music mode only. The Spotify <iframe> is created in #music-stage on entering Music mode
+             and removed on leaving it (music-ui.ts); nothing here loads anything on the board. -->
+        <section class="music" id="music" data-stage="off" aria-label="Music">
+          <div class="music-stage" id="music-stage">
+            <div class="music-note music-empty">
+              <svg class="music-icon" aria-hidden="true"><use href="#ic-music"></use></svg>
+              <p class="music-title">Add your Spotify music</p>
+              <p class="music-sub">Paste a Spotify playlist, album, song, artist or podcast link in Settings.</p>
+              <button class="btn music-setup" id="music-setup" type="button">Add a Spotify link</button>
+            </div>
+            <div class="music-note music-offline">
+              <svg class="music-icon" aria-hidden="true"><use href="#ic-music"></use></svg>
+              <p class="music-title">Music needs internet</p>
+              <p class="music-sub">The player comes back by itself when the connection returns. Zmanim and minyanim keep working offline.</p>
+            </div>
+          </div>
+          <div class="music-foot">
+            <p class="music-hint">Songs stopping after 30 seconds? Sign in again at spotify.com in this browser.</p>
+            <button class="btn music-back" id="music-back" type="button">← Back to board</button>
+          </div>
+        </section>
       </main>
     </div>
 
@@ -234,6 +272,16 @@
             <p class="note" id="settings-status"></p>
           </section>
         </div>
+        <section class="sheet-music" id="music-settings" aria-label="Music">
+          <h3>Music</h3>
+          <div class="music-set">
+            <form class="music-form" id="music-form" autocomplete="off" novalidate>
+              <input id="music-link" type="text" inputmode="url" placeholder="Paste a Spotify link (Share → Copy link)" aria-label="Spotify link" maxlength="2000" spellcheck="false" autocapitalize="off" enterkeyhint="done" />
+              <button class="btn" type="submit">Save</button>
+            </form>
+            <p class="music-msg" id="music-msg" aria-live="polite"></p>
+          </div>
+        </section>
       </div>
     </div>
 
