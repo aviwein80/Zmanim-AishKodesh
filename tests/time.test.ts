@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCountdown } from '../src/time';
+import { countdownKey, formatCountdown, nextTickDelay } from '../src/time';
 
 const S = 1000;
 const M = 60 * S;
@@ -50,5 +50,79 @@ describe('formatCountdown', () => {
     for (const ms of [0, 5 * S, 90 * S, 59 * M, H, 5 * H + 59 * M, -3 * H]) {
       expect(formatCountdown(ms)).not.toContain(':');
     }
+  });
+});
+
+describe('countdownKey', () => {
+  it('stays constant across every second within the same >= 1 h minute bucket', () => {
+    // 1h 4m spans total seconds 3840..3899 (ms in (3839s, 3899s])
+    const base = countdownKey(1 * H + 4 * M);
+    expect(countdownKey(1 * H + 4 * M + 59 * S)).toBe(base);
+    expect(countdownKey(1 * H + 4 * M - S + 1)).toBe(base);
+    expect(countdownKey(1 * H + 4 * M - S)).not.toBe(base);
+  });
+
+  it('changes at the exact 1h 0m -> 59m 59s boundary and every second under 1 h', () => {
+    expect(countdownKey(H - 1)).toBe(countdownKey(H));
+    expect(countdownKey(H - S)).not.toBe(countdownKey(H));
+    expect(countdownKey(10 * S)).not.toBe(countdownKey(9 * S));
+    expect(countdownKey(0)).not.toBe(countdownKey(-1));
+  });
+});
+
+describe('nextTickDelay', () => {
+  const base = Date.parse('2026-12-13T10:30:00+02:00');
+
+  it('wakes every second when any visible countdown is <= 1 h away', () => {
+    const now = base + 20;
+    const d = nextTickDelay({
+      now,
+      nextRefreshAt: base + M,
+      countdownTargets: [base + 45 * M],
+    });
+    expect(d).toBe(1000);
+  });
+
+  it('wakes 1 s after a minute boundary for the >= 1 h countdown drop, then sleeps to the next minute (no bar)', () => {
+    const target = base + 64 * M; // 11:34:00
+    // At 10:30:00.020, rem = 63m 59.98s -> ceil = 64m 0s ("1h 4m"), drops to "1h 3m" at 10:30:01.000
+    const d1 = nextTickDelay({
+      now: base + 20,
+      nextRefreshAt: base + M,
+      countdownTargets: [target],
+    });
+    expect(d1).toBe(1000);
+    // At 10:30:01.020, rem = 63m 58.98s -> "1h 3m", next change is 10:31:01 -> sleeps to 10:31:00.020
+    const d2 = nextTickDelay({
+      now: base + S + 20,
+      nextRefreshAt: base + M,
+      countdownTargets: [target],
+    });
+    expect(d2).toBe(59 * S);
+  });
+
+  it('wakes at the next discrete progress-bar step when the bar is visible', () => {
+    const prevTime = base - 37 * M; // 09:53:00
+    const nextTime = base + 64 * M; // 11:34:00 (span = 101 min = 6060 s -> 30.3 s per 1/200 step)
+    const now = base + S + 20; // 10:30:01.020
+    const d = nextTickDelay({
+      now,
+      nextRefreshAt: base + M,
+      countdownTargets: [nextTime],
+      bar: { prevTime, nextTime, steps: 200 },
+    });
+    // Next half-step falls ~6 s later, well before the 59 s minute boundary
+    expect(d).toBeGreaterThan(2 * S);
+    expect(d).toBeLessThan(35 * S);
+  });
+
+  it('wakes every second if a second countdown (e.g. Music minyan or open overlay) is < 1 h away', () => {
+    const now = base + S + 20;
+    const d = nextTickDelay({
+      now,
+      nextRefreshAt: base + M,
+      countdownTargets: [base + 2 * H, base + 12 * M],
+    });
+    expect(d).toBe(1000);
   });
 });

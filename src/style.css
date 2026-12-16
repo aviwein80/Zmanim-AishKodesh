@@ -661,16 +661,16 @@ body {
 }
 
 .shul-name {
-  font-size: 0.8rem;
+  font-size: 0.76rem;
   font-weight: 800;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--shul);
 }
 
 .shul-he {
-  margin-left: 0.45rem;
-  font-size: 0.9rem;
+  margin-left: 0.35rem;
+  font-size: 0.84rem;
   font-weight: 650;
   color: var(--muted);
   unicode-bidi: isolate;
@@ -678,8 +678,8 @@ body {
 
 .shul-ctx {
   margin-left: auto;
-  padding-left: 0.5rem;
-  font-size: 0.78rem;
+  padding-left: 0.35rem;
+  font-size: 0.72rem;
   font-weight: 650;
   color: var(--muted);
 }
@@ -687,8 +687,8 @@ body {
 /* Shabbat grid only: the countdown to the highlighted minyan. */
 .shul-next {
   display: none;
-  margin-left: 0.5rem;
-  font-size: 0.78rem;
+  margin-left: 0.35rem;
+  font-size: 0.74rem;
   font-weight: 800;
   color: var(--shul);
   font-variant-numeric: tabular-nums;
@@ -1670,8 +1670,8 @@ body {
 
 /* The live clock stays the biggest time in the column (sized to a third of the width). */
 :root[data-view='music'] .now {
-  font-size: 9.2vw;
-  font-size: min(6.3rem, 9.2vw, 17vh);
+  font-size: 8.2vw;
+  font-size: min(6.3rem, 8.2vw, 17vh);
 }
 
 /* UP NEXT and the next minyan share the rest of the column, content centred. */
@@ -1696,8 +1696,8 @@ body {
 
 :root[data-view='music'] .hero-time,
 .minyan-time {
-  font-size: 6vw;
-  font-size: min(3.7rem, 6vw);
+  font-size: 5.5vw;
+  font-size: min(3.5rem, 5.5vw);
 }
 
 :root[data-view='music'] .hero-countdown,

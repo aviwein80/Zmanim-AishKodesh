@@ -31,6 +31,7 @@ export class ShulService {
 
   start(): void {
     window.addEventListener('online', this.handleOnline);
+    document.addEventListener('visibilitychange', this.handleVisibility);
     void this.load();
   }
 
@@ -39,7 +40,16 @@ export class ShulService {
   }
 
   private readonly handleOnline = (): void => {
-    if (this.needsRetry() && !this.inFlight) void this.load();
+    if (!document.hidden && this.needsRetry() && !this.inFlight) void this.load();
+  };
+
+  private readonly handleVisibility = (): void => {
+    if (document.hidden) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = undefined;
+    } else if (this.needsRetry() && !this.inFlight) {
+      void this.load();
+    }
   };
 
   private needsRetry(): boolean {
@@ -97,6 +107,10 @@ export class ShulService {
 
   private scheduleRetry(): void {
     clearTimeout(this.retryTimer);
+    if (document.hidden) {
+      this.retryTimer = undefined;
+      return;
+    }
     this.retryTimer = setTimeout(() => void this.load(), SHUL_RETRY_MS);
   }
 }

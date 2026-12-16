@@ -14,8 +14,8 @@ import { getNextMinyan, getShulCard, getShulOverlay } from './shul';
 import { ShulService } from './shul-service';
 import { ShulUI, type MinyanCardState, type ShulCardState } from './shul-ui';
 import { parseSpotifyLink, type SpotifyLink } from './spotify';
-import { setBoardTimeZone, zonedParts } from './time';
-import { BoardUI } from './ui';
+import { nextTickDelay, setBoardTimeZone, zonedParts } from './time';
+import { BAR_STEPS, BoardUI } from './ui';
 import { WakeLockKeeper } from './wakelock';
 import { WeatherService } from './weather';
 import { DayCache, getBoardState, getSolarWindow, makePlace, zmanProgress, type BoardState } from './zmanim';
@@ -60,6 +60,7 @@ let searchResults: SearchResult[] = [];
 let state: BoardState | null = null;
 let nextRefreshAt = 0;
 let lastTickAt = 0;
+let lastReloadCheckMin = -1;
 let headerKey = '';
 let tickTimer: ReturnType<typeof setTimeout> | undefined;
 let overlayTimer: ReturnType<typeof setTimeout> | undefined;
@@ -73,10 +74,12 @@ let shulOverlayTimer: ReturnType<typeof setTimeout> | undefined;
 /** Full refresh: runs at minute boundaries, when a zman passes, and on setting changes. */
 function refresh(now: number): void {
   const fmt = settings.timeFormat;
+  const inMusic = music.view === 'music';
   const s = getBoardState(now, cache);
   state = s;
 
-  const win = getSolarWindow(now, cache);
+  const showArc = !inMusic && settings.arc !== 'off';
+  const win = showArc ? getSolarWindow(now, cache) : null;
 
   // Header (recomputed only when the civil day or the Shkiah side changes)
   const afterShkiah = now >= s.today.shkiah;
@@ -94,10 +97,10 @@ function refresh(now: number): void {
     ui.renderHeader(info, now);
   }
   ui.renderClock(now, fmt);
-  ui.renderList(s, now, fmt);
+  if (!inMusic) ui.renderList(s, now, fmt);
   ui.renderHero(s, fmt);
-  ui.fitHeroHebrew(music.view === 'music');
-  ui.renderArc(win, arcProgress(now, win.start, win.mid, win.end), fmt);
+  ui.fitHeroHebrew(inMusic);
+  if (win) ui.renderArc(win, arcProgress(now, win.start, win.mid, win.end), fmt);
   if (settings.theme === 'auto') {
     // Five-phase sky tint from today's own zmanim; changes only at those zmanim.
     const phase = skyPhase(now, s.today.sky);
@@ -111,11 +114,11 @@ function refresh(now: number): void {
   // Next full refresh: the next minute boundary, the next zman, or the next Netz/Shkiah —
   // whichever comes first. (Minyan times are whole minutes, so minute boundaries cover them.)
   const nextMinute = now - (now % 60_000) + 60_000;
-  nextRefreshAt = Math.min(nextMinute, s.next.time, win.end);
+  nextRefreshAt = win ? Math.min(nextMinute, s.next.time, win.end) : Math.min(nextMinute, s.next.time);
 
   // Last, and fail-soft: a shul-schedule problem must never stop the zmanim above.
   try {
-    renderShuls(now);
+    renderShuls(now, inMusic);
   } catch (err) {
     console.error(err);
   }
@@ -152,28 +155,30 @@ function renderMinyan(now: number): void {
 }
 
 /** Shul card(s): 1 Shul = next 4 minyanim / the whole Shabbat; 2 Shuls = next 2 each. */
-function renderShuls(now: number): void {
+function renderShuls(now: number, inMusic: boolean): void {
   const fmt = settings.timeFormat;
-  const two = settings.shulMode === '2';
-  shulUi.setMode(settings.shulMode);
-  for (let i = 0; i < (two ? 2 : 1); i++) {
-    const slot = shuls.slot(i);
-    let state: ShulCardState;
-    if (slot.status === 'ready') {
-      state = { kind: 'view', schedule: slot.cache.schedule, view: getShulCard(slot.cache, now, two ? 2 : 4, !two) };
-    } else if (slot.status === 'empty') {
-      state = i === 0 ? { kind: 'msg', name: '', title: 'No shul schedule', sub: 'shuls/index.json lists no shuls.' } : { kind: 'placeholder' };
-    } else if (slot.status === 'loading') {
-      state = { kind: 'msg', name: '', title: 'Loading shul times…', sub: '' };
-    } else {
-      state = {
-        kind: 'msg',
-        name: '',
-        title: 'Shul times unavailable',
-        sub: navigator.onLine ? 'Trying again shortly.' : 'Offline — they load when the connection is back.',
-      };
+  if (!inMusic) {
+    const two = settings.shulMode === '2';
+    shulUi.setMode(settings.shulMode);
+    for (let i = 0; i < (two ? 2 : 1); i++) {
+      const slot = shuls.slot(i);
+      let state: ShulCardState;
+      if (slot.status === 'ready') {
+        state = { kind: 'view', schedule: slot.cache.schedule, view: getShulCard(slot.cache, now, two ? 2 : 4, !two) };
+      } else if (slot.status === 'empty') {
+        state = i === 0 ? { kind: 'msg', name: '', title: 'No shul schedule', sub: 'shuls/index.json lists no shuls.' } : { kind: 'placeholder' };
+      } else if (slot.status === 'loading') {
+        state = { kind: 'msg', name: '', title: 'Loading shul times…', sub: '' };
+      } else {
+        state = {
+          kind: 'msg',
+          name: '',
+          title: 'Shul times unavailable',
+          sub: navigator.onLine ? 'Trying again shortly.' : 'Offline — they load when the connection is back.',
+        };
+      }
+      shulUi.renderCard(i, state, now, fmt, two);
     }
-    shulUi.renderCard(i, state, now, fmt, two);
   }
   if (shulUi.overlaySlot >= 0) {
     const slot = shuls.slot(shulUi.overlaySlot);
@@ -188,21 +193,25 @@ function renderShuls(now: number): void {
 function maybeDailyReload(now: number): void {
   if (clockOffset !== 0 || ui.overlayZman || shulUi.overlaySlot >= 0) return;
   if (Date.now() - startedAt < DAILY_RELOAD_MIN_UPTIME_MS) return;
+  const min = Math.floor(now / 60_000);
+  if (min === lastReloadCheckMin) return;
+  lastReloadCheckMin = min;
   if (zonedParts(now).hour !== DAILY_RELOAD_HOUR) return;
   if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) return;
   location.reload();
 }
 
-/** One self-aligning timer: wakes just after each wall-clock second. */
-
+/** Single self-aligning timer: wakes only when a visible countdown, progress-bar step, or minute/zman boundary changes. */
 function tick(): void {
   tickTimer = undefined;
+  if (document.hidden) return;
   const now = clock();
   try {
     // `now < lastTickAt`: the device clock was set back (NTP/NITZ correction). nextRefreshAt
     // was computed from the old clock, so refresh now instead of freezing until it is reached.
     if (!state || now >= nextRefreshAt || now < lastTickAt) refresh(now);
-    if (state) ui.renderCountdown(state, now, zmanProgress(state, now));
+    const inMusic = music.view === 'music';
+    if (state) ui.renderCountdown(state, now, inMusic ? null : zmanProgress(state, now));
     if (Number.isFinite(minyanNext)) shulUi.renderMinyanCountdown(minyanNext - now);
   } catch (err) {
     console.error(err);
@@ -222,13 +231,28 @@ function tick(): void {
 
 function scheduleTick(): void {
   clearTimeout(tickTimer);
+  if (document.hidden) {
+    tickTimer = undefined;
+    return;
+  }
   const now = clock();
-  tickTimer = setTimeout(tick, 1000 - (now % 1000) + 20);
+  const inMusic = music.view === 'music';
+  const delay = state
+    ? nextTickDelay({
+        now,
+        nextRefreshAt,
+        countdownTargets: [state.next.time, minyanNext, ui.overlayZman ? ui.overlayZman.time : NaN],
+        bar: inMusic ? undefined : { prevTime: state.prevTime, nextTime: state.next.time, steps: BAR_STEPS },
+      })
+    : 1000 - (now % 1000) + 20;
+  tickTimer = setTimeout(tick, delay);
 }
 
 function forceRefresh(): void {
   nextRefreshAt = 0;
   clearTimeout(tickTimer);
+  tickTimer = undefined;
+  if (document.hidden) return;
   tick();
 }
 
@@ -241,6 +265,7 @@ function openOverlayFor(id: string | null): void {
   if (!z) return;
   closeShulOverlay();
   ui.openOverlay(z, state.isTomorrow, clock(), settings.timeFormat);
+  scheduleTick(); // switch to 1 s ticks immediately if the tapped zman is < 1 h away
   clearTimeout(overlayTimer);
   overlayTimer = setTimeout(closeOverlay, OVERLAY_MS);
 }
@@ -513,7 +538,12 @@ document.addEventListener('keydown', (e) => {
   }
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') forceRefresh();
+  if (document.hidden) {
+    clearTimeout(tickTimer);
+    tickTimer = undefined;
+  } else {
+    forceRefresh();
+  }
 });
 
 // ---------------------------------------------------------------------------

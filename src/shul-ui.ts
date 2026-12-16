@@ -10,7 +10,7 @@ import {
   type ShulSchedule,
 } from './shul';
 import type { ShulMode } from './settings';
-import { formatCountdown, formatCountdownMinutes, formatTimeIn, getBoardTimeZone, type TimeFormat } from './time';
+import { countdownKey, formatCountdown, formatCountdownMinutes, formatTimeIn, getBoardTimeZone, type TimeFormat } from './time';
 
 /** Row slots per card (Shabbat grid: Kabbalat Shabbat + 6 Shabbat minyanim, plus one spare). */
 const CARD_ROWS = 8;
@@ -108,6 +108,7 @@ export class ShulUI {
   private readonly mnLabel = $('minyan-label');
   private readonly mnTag = $('minyan-tag');
   private readonly mnMain = this.minyan.querySelector<HTMLElement>('.minyan-time .t-main')!;
+  private mnCdKey = 0;
   private readonly mnSuf = this.minyan.querySelector<HTMLElement>('.minyan-time .t-suf')!;
   private readonly mnCd = $('minyan-cd');
   private readonly mnNote = $('minyan-note');
@@ -295,7 +296,11 @@ export class ShulUI {
 
   /** Every second while Music mode is on: "1h 12m" / "22m 59s" / "45s", as UP NEXT. */
   renderMinyanCountdown(ms: number): void {
-    setText(this.mnCd, formatCountdown(Math.max(0, ms)));
+    const clamped = Math.max(0, ms);
+    const key = countdownKey(clamped);
+    if (key === this.mnCdKey) return;
+    this.mnCdKey = key;
+    setText(this.mnCd, formatCountdown(clamped));
   }
 
   openOverlay(slot: number, schedule: ShulSchedule, view: ShulOverlayView, now: number, fmt: TimeFormat): void {
