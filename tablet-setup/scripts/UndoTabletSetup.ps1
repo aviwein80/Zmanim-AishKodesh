@@ -200,24 +200,24 @@ try {
             if ($pKey -like 'Setting|*') {
                 $ps = $state['Power'][$pKey]
                 $verb = if ([string]$ps['Mode'] -eq 'AC') { '/setacvalueindex' } else { '/setdcvalueindex' }
-                $null = & powercfg.exe $verb ([string]$ps['SchemeGuid']) ([string]$ps['SubGroupGuid']) ([string]$ps['SettingGuid']) ([int]$ps['Previous']) 2>&1
+                $rSet = Invoke-NativeCommand -FilePath 'powercfg.exe' -ArgumentList @($verb, [string]$ps['SchemeGuid'], [string]$ps['SubGroupGuid'], [string]$ps['SettingGuid'], [string]$ps['Previous'])
                 $lastScheme = [string]$ps['SchemeGuid']
-                Write-LogLine -Level 'ACTION' -Message "Restored power setting $pKey -> $($ps['Previous']) (exit=$LASTEXITCODE)"
+                Write-LogLine -Level 'ACTION' -Message "Restored power setting $pKey -> $($ps['Previous']) (exit=$($rSet.ExitCode))"
             }
         }
 
         if ($state['Power'].Contains('OriginalHibernateEnabled') -and [bool]$state['Power']['OriginalHibernateEnabled']) {
-            $hibOut = & powercfg.exe /h on 2>&1
-            Write-LogLine -Level 'ACTION' -Message "Restored Hibernate (powercfg /h on, exit=$LASTEXITCODE): $($hibOut -join ' ')"
+            $hibRes = Invoke-NativeCommand -FilePath 'powercfg.exe' -ArgumentList @('/h', 'on')
+            Write-LogLine -Level 'ACTION' -Message "Restored Hibernate (powercfg /h on, exit=$($hibRes.ExitCode)): $($hibRes.Output -join ' ')"
         }
 
         if ($state['Power'].Contains('OriginalSchemeGuid') -and $state['Power']['OriginalSchemeGuid']) {
             $origScheme = [string]$state['Power']['OriginalSchemeGuid']
-            $null = & powercfg.exe /setactive $origScheme 2>&1
+            $null = Invoke-NativeCommand -FilePath 'powercfg.exe' -ArgumentList @('/setactive', $origScheme)
             Write-LogLine -Level 'ACTION' -Message "Restored original active power plan: $origScheme"
         }
         elseif ($lastScheme) {
-            $null = & powercfg.exe /setactive $lastScheme 2>&1
+            $null = Invoke-NativeCommand -FilePath 'powercfg.exe' -ArgumentList @('/setactive', $lastScheme)
         }
     }
 

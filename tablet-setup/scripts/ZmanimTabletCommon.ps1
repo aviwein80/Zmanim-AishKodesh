@@ -583,12 +583,34 @@ function Remove-RegistryValueExact {
     }
 }
 
-# --- Power Helpers ------------------------------------------------------------
+# --- Power & Native Command Helpers -------------------------------------------
+
+function Invoke-NativeCommand {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$FilePath,
+        [string[]]$ArgumentList = @()
+    )
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $output = @(& $FilePath @ArgumentList 2>&1 | ForEach-Object { $_.ToString() })
+        return [PSCustomObject]@{
+            ExitCode = $LASTEXITCODE
+            Output   = $output
+        }
+    }
+    finally {
+        $ErrorActionPreference = $prevEap
+    }
+}
 
 function Get-ActivePowerSchemeGuid {
     [CmdletBinding()]
     param()
-    $out = (& powercfg.exe /getactivescheme 2>$null) -join ' '
+    $res = Invoke-NativeCommand -FilePath 'powercfg.exe' -ArgumentList @('/getactivescheme')
+    $out = $res.Output -join ' '
     if ($out -match '([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})') {
         return $Matches[1].ToLowerInvariant()
     }
@@ -605,12 +627,12 @@ function Get-PowerSettingValue {
         [Parameter(Mandatory = $true)]
         [string]$SettingGuid
     )
-    $lines = & powercfg.exe /q $SchemeGuid $SubGroupGuid $SettingGuid 2>$null
-    if ($LASTEXITCODE -ne 0 -or -not $lines) {
+    $res = Invoke-NativeCommand -FilePath 'powercfg.exe' -ArgumentList @('/q', $SchemeGuid, $SubGroupGuid, $SettingGuid)
+    if ($res.ExitCode -ne 0 -or $res.Output.Count -eq 0) {
         return $null
     }
     $hexMatches = New-Object System.Collections.Generic.List[int]
-    foreach ($line in $lines) {
+    foreach ($line in $res.Output) {
         if ($line -match ':\s*0x([0-9a-fA-F]{8})\s*$') {
             $hexMatches.Add([Convert]::ToInt32($Matches[1], 16))
         }

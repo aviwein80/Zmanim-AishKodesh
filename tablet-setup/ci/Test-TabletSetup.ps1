@@ -42,6 +42,34 @@ function Assert-Condition {
     Write-UiLine "  [PASS] $Message" -Color Green
 }
 
+function Invoke-BatchWithInput {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$BatPath,
+        [string[]]$ArgumentList = @(),
+        [AllowNull()]
+        [string]$StdinText = $null
+    )
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        if ($null -ne $StdinText) {
+            $out = @($StdinText | & $BatPath @ArgumentList 2>&1 | ForEach-Object { $_.ToString() })
+        }
+        else {
+            $out = @(& $BatPath @ArgumentList 2>&1 | ForEach-Object { $_.ToString() })
+        }
+        return [PSCustomObject]@{
+            ExitCode = $LASTEXITCODE
+            Output   = $out
+        }
+    }
+    finally {
+        $ErrorActionPreference = $prevEap
+    }
+}
+
 function Get-CiRegistryKeyList {
     [CmdletBinding()]
     param()
@@ -288,12 +316,11 @@ try {
     # --- 3. Report Mode (Pass 1 with 'N' piped via spaces-in-path .bat) -------
     Write-UiLine ''
     Write-UiLine '=== STEP 3: Report Mode (Pass 1) - Prove Zero System Changes ===' -Color Cyan
-    $reportOut = 'N' | & $startBat -NoPause 2>&1
-    $reportExit = $LASTEXITCODE
-    if ($reportExit -ne 0) {
-        Write-UiLine ($reportOut -join "`n") -Color Red
+    $reportRes = Invoke-BatchWithInput -BatPath $startBat -ArgumentList @('-NoPause') -StdinText 'N'
+    if ($reportRes.ExitCode -ne 0) {
+        Write-UiLine ($reportRes.Output -join "`n") -Color Red
     }
-    Assert-Condition -Condition ($reportExit -eq 0) -Message "Report mode via spaces-in-path .bat exited 0 (got $reportExit)"
+    Assert-Condition -Condition ($reportRes.ExitCode -eq 0) -Message "Report mode via spaces-in-path .bat exited 0 (got $($reportRes.ExitCode))"
     Assert-Condition -Condition (Test-Path -LiteralPath $reportPath) -Message "Desktop report created at $reportPath"
 
     $reportText = Get-Content -LiteralPath $reportPath -Raw -Encoding UTF8
@@ -313,12 +340,11 @@ try {
     # --- 4. Apply Mode (Pass 2 with 'Y' piped via spaces-in-path .bat) --------
     Write-UiLine ''
     Write-UiLine '=== STEP 4: Apply Mode (Pass 2 with Y piped) ===' -Color Cyan
-    $applyOut = 'Y' | & $startBat -NoPause -SkipAutoLogon 2>&1
-    $applyExit = $LASTEXITCODE
-    if ($applyExit -ne 0) {
-        Write-UiLine ($applyOut -join "`n") -Color Red
+    $applyRes = Invoke-BatchWithInput -BatPath $startBat -ArgumentList @('-NoPause', '-SkipAutoLogon') -StdinText 'Y'
+    if ($applyRes.ExitCode -ne 0) {
+        Write-UiLine ($applyRes.Output -join "`n") -Color Red
     }
-    Assert-Condition -Condition ($applyExit -eq 0) -Message "Apply mode exited 0 (got $applyExit)"
+    Assert-Condition -Condition ($applyRes.ExitCode -eq 0) -Message "Apply mode exited 0 (got $($applyRes.ExitCode))"
     Assert-Condition -Condition (Test-Path -LiteralPath $logPath) -Message "Desktop log created at $logPath"
 
     # Verify expected changes took effect
@@ -356,12 +382,11 @@ try {
     # --- 5. Idempotency: Second Apply Run Changes Nothing ---------------------
     Write-UiLine ''
     Write-UiLine '=== STEP 5: Second Apply Run (Idempotency Check) ===' -Color Cyan
-    $secondOut = 'Y' | & $startBat -NoPause -SkipAutoLogon 2>&1
-    $secondExit = $LASTEXITCODE
-    if ($secondExit -ne 0) {
-        Write-UiLine ($secondOut -join "`n") -Color Red
+    $secondRes = Invoke-BatchWithInput -BatPath $startBat -ArgumentList @('-NoPause', '-SkipAutoLogon') -StdinText 'Y'
+    if ($secondRes.ExitCode -ne 0) {
+        Write-UiLine ($secondRes.Output -join "`n") -Color Red
     }
-    Assert-Condition -Condition ($secondExit -eq 0) -Message "Second apply run exited 0 (got $secondExit)"
+    Assert-Condition -Condition ($secondRes.ExitCode -eq 0) -Message "Second apply run exited 0 (got $($secondRes.ExitCode))"
     $reportText2 = Get-Content -LiteralPath $reportPath -Raw -Encoding UTF8
     Assert-Condition -Condition ($reportText2 -match 'Total pending changes:\s*0') -Message 'Second run reports 0 pending changes'
 
@@ -401,12 +426,11 @@ try {
     # --- 7. Undo Mode & Before vs After-Undo Snapshot Diff --------------------
     Write-UiLine ''
     Write-UiLine '=== STEP 7: Undo Mode & Snapshot Restoration Proof ===' -Color Cyan
-    $undoOut = & $undoBat -NoPause 2>&1
-    $undoExit = $LASTEXITCODE
-    if ($undoExit -ne 0) {
-        Write-UiLine ($undoOut -join "`n") -Color Red
+    $undoRes = Invoke-BatchWithInput -BatPath $undoBat -ArgumentList @('-NoPause')
+    if ($undoRes.ExitCode -ne 0) {
+        Write-UiLine ($undoRes.Output -join "`n") -Color Red
     }
-    Assert-Condition -Condition ($undoExit -eq 0) -Message "Undo mode via spaces-in-path .bat exited 0 (got $undoExit)"
+    Assert-Condition -Condition ($undoRes.ExitCode -eq 0) -Message "Undo mode via spaces-in-path .bat exited 0 (got $($undoRes.ExitCode))"
     Assert-Condition -Condition (-not (Test-Path -LiteralPath $boardLnk)) -Message 'Undo removed Startup shortcut Zmanim Board.lnk'
     Assert-Condition -Condition (-not (Test-Path -LiteralPath $pauseLnk)) -Message 'Undo removed Desktop Pause Kiosk.lnk'
     Assert-Condition -Condition (-not (Test-Path -LiteralPath $resumeLnk)) -Message 'Undo removed Desktop Resume Kiosk.lnk'

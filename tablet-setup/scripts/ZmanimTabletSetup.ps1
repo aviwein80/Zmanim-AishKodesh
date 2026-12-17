@@ -427,7 +427,8 @@ function Get-PowerPlan {
     $needsSchemeSwitch = ($activeScheme -ne $targetScheme)
 
     # Check if Balanced plan exists on this machine; if not, fall back to active scheme
-    $schemeList = (& powercfg.exe /list 2>$null) -join "`n"
+    $schemeRes = Invoke-NativeCommand -FilePath 'powercfg.exe' -ArgumentList @('/list')
+    $schemeList = $schemeRes.Output -join "`n"
     if ($schemeList -notmatch $targetScheme) {
         $targetScheme = $activeScheme
         $needsSchemeSwitch = $false
@@ -1272,14 +1273,14 @@ function Invoke-PowerPass {
 
     if ($PowerPlan.NeedsSchemeSwitch) {
         Add-BackupRecordOnce -Section $BackupState['Power'] -Key 'OriginalSchemeGuid' -Value $PowerPlan.ActiveScheme
-        $null = & powercfg.exe /setactive $PowerPlan.TargetScheme 2>&1
+        $null = Invoke-NativeCommand -FilePath 'powercfg.exe' -ArgumentList @('/setactive', $PowerPlan.TargetScheme)
         Write-LogLine -Level 'ACTION' -Message "Switched power plan: $($PowerPlan.ActiveScheme) -> $($PowerPlan.TargetScheme) (Balanced)"
     }
 
     if ($PowerPlan.NeedsDisableHib) {
         Add-BackupRecordOnce -Section $BackupState['Power'] -Key 'OriginalHibernateEnabled' -Value $true
-        $hibOut = & powercfg.exe /h off 2>&1
-        Write-LogLine -Level 'ACTION' -Message "Ran powercfg /h off (exit=$LASTEXITCODE): $($hibOut -join ' ')"
+        $hibRes = Invoke-NativeCommand -FilePath 'powercfg.exe' -ArgumentList @('/h', 'off')
+        Write-LogLine -Level 'ACTION' -Message "Ran powercfg /h off (exit=$($hibRes.ExitCode)): $($hibRes.Output -join ' ')"
     }
 
     foreach ($ps in $pendingSettings) {
@@ -1292,11 +1293,11 @@ function Invoke-PowerPass {
             Previous     = $ps.Current
         }
         $verb = if ($ps.Mode -eq 'AC') { '/setacvalueindex' } else { '/setdcvalueindex' }
-        $null = & powercfg.exe $verb $PowerPlan.TargetScheme $ps.SubGroup $ps.Setting $ps.Target 2>&1
-        Write-LogLine -Level 'ACTION' -Message "Power $($ps.Label): $($ps.Current) -> $($ps.Target) (exit=$LASTEXITCODE)"
+        $setRes = Invoke-NativeCommand -FilePath 'powercfg.exe' -ArgumentList @($verb, $PowerPlan.TargetScheme, $ps.SubGroup, $ps.Setting, [string]$ps.Target)
+        Write-LogLine -Level 'ACTION' -Message "Power $($ps.Label): $($ps.Current) -> $($ps.Target) (exit=$($setRes.ExitCode))"
     }
 
-    $null = & powercfg.exe /setactive $PowerPlan.TargetScheme 2>&1
+    $null = Invoke-NativeCommand -FilePath 'powercfg.exe' -ArgumentList @('/setactive', $PowerPlan.TargetScheme)
     Save-BackupState -State $BackupState
 }
 
@@ -1494,9 +1495,10 @@ function Invoke-AutoLogonPass {
     $loginDomain = $env:USERDOMAIN
     $upn = $null
     try {
-        $upnOut = & whoami.exe /upn 2>$null
-        if ($LASTEXITCODE -eq 0 -and $upnOut -and $upnOut.Trim() -match '@') {
-            $upn = $upnOut.Trim()
+        $upnRes = Invoke-NativeCommand -FilePath 'whoami.exe' -ArgumentList @('/upn')
+        $upnStr = ($upnRes.Output -join '').Trim()
+        if ($upnRes.ExitCode -eq 0 -and $upnStr -match '@') {
+            $upn = $upnStr
         }
     }
     catch {
