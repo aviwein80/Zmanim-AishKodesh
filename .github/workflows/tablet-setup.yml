@@ -1,0 +1,117 @@
+name: Tablet Setup CI & Package
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tablet-setup/**'
+      - '.github/workflows/tablet-setup.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tablet-setup-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify-and-package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install PSScriptAnalyzer
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not (Get-Module -ListAvailable -Name PSScriptAnalyzer)) {
+            Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force
+            Install-Module -Name PSScriptAnalyzer -Scope CurrentUser -Force -SkipPublisherCheck
+          }
+
+      - name: Run Tablet Setup lint, report, apply, idempotency, watchdog, and undo tests
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & "$env:GITHUB_WORKSPACE\tablet-setup\ci\Test-TabletSetup.ps1" -RepoRoot "$env:GITHUB_WORKSPACE"
+
+      - name: Package tablet-setup.zip
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $stage = Join-Path $env:RUNNER_TEMP 'tablet-setup-stage'
+          if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+          New-Item -Path (Join-Path $stage 'scripts') -ItemType Directory -Force | Out-Null
+
+          Copy-Item 'tablet-setup\Start Tablet Setup.bat' $stage -Force
+          Copy-Item 'tablet-setup\Undo Tablet Setup.bat' $stage -Force
+          Copy-Item 'tablet-setup\README.txt' $stage -Force
+          Copy-Item 'tablet-setup\scripts\*.ps1' (Join-Path $stage 'scripts') -Force
+
+          # Verify expected files and ensure CI test harness is NOT in the user zip
+          $zipPath = Join-Path $env:RUNNER_TEMP 'tablet-setup.zip'
+          if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
+          Compress-Archive -Path "$stage\*" -DestinationPath $zipPath -CompressionLevel Optimal
+
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
+          try {
+            $entries = $archive.Entries | ForEach-Object { $_.FullName } | Sort-Object
+            Write-Output 'Zip contents:'
+            $entries | ForEach-Object { Write-Output "  $_" }
+            if ($entries -notcontains 'Start Tablet Setup.bat') { throw 'Missing Start Tablet Setup.bat' }
+            if ($entries -notcontains 'Undo Tablet Setup.bat') { throw 'Missing Undo Tablet Setup.bat' }
+            if ($entries -notcontains 'README.txt') { throw 'Missing README.txt' }
+            if ($entries | Where-Object { $_ -like '*Test-TabletSetup*' }) { throw 'CI test file leaked into zip' }
+          }
+          finally {
+            $archive.Dispose()
+          }
+
+      - name: Upload tablet-setup.zip workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tablet-setup
+          path: ${{ runner.temp }}\tablet-setup.zip
+          if-no-files-found: error
+
+      - name: Publish tablet-setup.zip to GitHub Release (tablet-setup-v1)
+        if: github.ref == 'refs/heads/main'
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zipPath = Join-Path $env:RUNNER_TEMP 'tablet-setup.zip'
+          $tag = 'tablet-setup-v1'
+          $title = 'Tablet Setup Tool (v1)'
+          $notes = @'
+          One-click Windows 10 tablet cleanup and kiosk setup tool for the Aish Kodesh Zmanim Board.
+
+          **How to use:**
+          1. Download `tablet-setup.zip` below.
+          2. Right-click it and choose **Extract All...**.
+          3. Open the extracted folder and double-click **Start Tablet Setup.bat** (click **Yes** on the Windows prompt).
+          4. Read the report saved on your Desktop, then type **Y** and press Enter.
+          5. Restart the tablet.
+
+          See `README.txt` inside the zip for Pause/Resume Kiosk, Spotify side-window notes, Undo instructions, and the manual test checklist.
+          '@
+
+          $exists = $true
+          try {
+            $null = gh release view $tag --repo "${{ github.repository }}" 2>$null
+            if ($LASTEXITCODE -ne 0) { $exists = $false }
+          }
+          catch {
+            $exists = $false
+          }
+
+          if ($exists) {
+            gh release upload $tag $zipPath --clobber --repo "${{ github.repository }}"
+            gh release edit $tag --title $title --notes $notes --repo "${{ github.repository }}"
+          }
+          else {
+            gh release create $tag $zipPath --title $title --notes $notes --target main --repo "${{ github.repository }}"
+          }
