@@ -172,9 +172,9 @@ function Get-InstalledBloatPlan {
     }
 
     return [PSCustomObject]@{
-        Appx        = ,$appxMatches.ToArray()
-        Provisioned = ,$provMatches.ToArray()
-        Win32       = ,$win32Matches.ToArray()
+        Appx        = $appxMatches.ToArray()
+        Provisioned = $provMatches.ToArray()
+        Win32       = $win32Matches.ToArray()
     }
 }
 
@@ -265,8 +265,8 @@ function Get-StartupPlan {
     }
 
     return [PSCustomObject]@{
-        ToDisable = ,$toDisable.ToArray()
-        ToKeep    = ,$toKeep.ToArray()
+        ToDisable = $toDisable.ToArray()
+        ToKeep    = $toKeep.ToArray()
     }
 }
 
@@ -474,7 +474,7 @@ function Get-PowerPlan {
         NeedsSchemeSwitch = $needsSchemeSwitch
         HibernateEnabled  = $hibEnabled
         NeedsDisableHib   = $hibEnabled
-        Settings          = ,$settings.ToArray()
+        Settings          = $settings.ToArray()
     }
 }
 
