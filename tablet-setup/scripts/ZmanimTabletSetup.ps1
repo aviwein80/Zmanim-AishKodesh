@@ -1034,8 +1034,14 @@ function Invoke-DiskCleanupPass {
             Write-UiLine '  Running Windows Disk Cleanup (safe system categories only)...' -Color Gray
             Write-LogLine -Level 'ACTION' -Message "Running cleanmgr.exe /sagerun:$($script:CleanMgrStateNumber)"
             try {
-                $cmProc = Start-Process -FilePath $DiskPlan.CleanMgrPath -ArgumentList "/sagerun:$($script:CleanMgrStateNumber)" -Wait -PassThru -WindowStyle Hidden
-                Write-LogLine -Level 'INFO' -Message "cleanmgr exited with code $($cmProc.ExitCode)."
+                $cmProc = Start-Process -FilePath $DiskPlan.CleanMgrPath -ArgumentList "/sagerun:$($script:CleanMgrStateNumber)" -PassThru -WindowStyle Hidden
+                if ($cmProc.WaitForExit(180000)) {
+                    Write-LogLine -Level 'INFO' -Message "cleanmgr exited with code $($cmProc.ExitCode)."
+                }
+                else {
+                    Write-LogLine -Level 'WARN' -Message 'cleanmgr exceeded 180s timeout; stopping cleanmgr and continuing.'
+                    try { $cmProc.Kill() } catch { $null = $_ }
+                }
             }
             catch {
                 Write-LogLine -Level 'WARN' -Message "cleanmgr failed: $($_.Exception.Message)"

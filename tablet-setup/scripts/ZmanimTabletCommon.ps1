@@ -138,7 +138,8 @@ $script:ProtectedStartupPatterns = @(
     'Zmanim'
 )
 
-# Safe cleanmgr VolumeCaches subkeys (DownloadsFolder is explicitly excluded / forced to 0)
+# Safe cleanmgr VolumeCaches subkeys (DownloadsFolder is explicitly excluded / forced to 0;
+# Update Cleanup is handled directly by DISM /StartComponentCleanup without /ResetBase)
 $script:SafeCleanMgrCategories = @(
     'Active Setup Temp Folders'
     'Delivery Optimization Files'
@@ -151,7 +152,6 @@ $script:SafeCleanMgrCategories = @(
     'Temporary Files'
     'Temporary Setup Files'
     'Thumbnail Cache'
-    'Update Cleanup'
     'Upgrade Discarded Files'
     'Windows Error Reporting Files'
     'Windows Upgrade Log Files'

@@ -274,7 +274,8 @@ Assert-Condition -Condition ($lintFindings.Count -eq 0) -Message 'Zero PSScriptA
 
 Write-UiLine ''
 Write-UiLine '=== STEP 2: Stage Delivery Files in Spaces-in-Path Folder + Synthetic Fixtures ===' -Color Cyan
-$spacedDir = Join-Path -Path $env:TEMP -ChildPath 'Zmanim Tablet Setup (Spaces Test)'
+$stageRoot = Join-Path -Path "$($env:SystemDrive)\" -ChildPath 'ZmanimCiStage'
+$spacedDir = Join-Path -Path $stageRoot -ChildPath 'Zmanim Tablet Setup (Spaces Test)'
 if (Test-Path -LiteralPath $spacedDir) {
     Remove-Item -LiteralPath $spacedDir -Recurse -Force
 }
@@ -457,7 +458,7 @@ finally {
     if (Test-Path -LiteralPath $personalFile) {
         Remove-Item -LiteralPath $personalFile -Force -ErrorAction SilentlyContinue
     }
-    if (Test-Path -LiteralPath $spacedDir) {
-        Remove-Item -LiteralPath $spacedDir -Recurse -Force -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $stageRoot) {
+        Remove-Item -LiteralPath $stageRoot -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
