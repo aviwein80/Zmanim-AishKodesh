@@ -500,8 +500,8 @@ function Get-DiskCleanupPlan {
     $cleanMgrExe = Join-Path -Path $env:SystemRoot -ChildPath 'System32\cleanmgr.exe'
     $hasCleanMgr = Test-Path -LiteralPath $cleanMgrExe
 
-    # If disk cleanup already ran in the last 24h AND remaining caches are tiny (< 5 MB),
-    # treat cleanup as already done so running setup twice makes zero changes.
+    # If disk cleanup already ran in the last 24h, treat cleanup as done so running
+    # setup twice in a row makes zero changes even if locked in-use temp files remain.
     $ranRecently = $false
     if ($ExistingBackup.Contains('DiskCleanupCompletedAt') -and $ExistingBackup['DiskCleanupCompletedAt']) {
         try {
@@ -515,7 +515,7 @@ function Get-DiskCleanupPlan {
         }
     }
 
-    $needsCleanup = (-not $ranRecently) -or ($measurableBytes -ge 5MB)
+    $needsCleanup = (-not $ranRecently)
 
     return [PSCustomObject]@{
         UserTempPath        = $userTemp
@@ -1171,6 +1171,7 @@ function Invoke-ServiceTuningPass {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)]
+        [AllowEmptyCollection()]
         [array]$ServicePlan,
         [Parameter(Mandatory = $true)]
         [System.Collections.IDictionary]$BackupState
@@ -1216,8 +1217,10 @@ function Invoke-RegistryTweaksPass {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)]
+        [AllowEmptyCollection()]
         [array]$Tweaks,
         [Parameter(Mandatory = $true)]
+        [AllowEmptyCollection()]
         [array]$PopupPolicies,
         [Parameter(Mandatory = $true)]
         [System.Collections.IDictionary]$BackupState
