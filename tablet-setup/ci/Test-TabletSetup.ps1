@@ -291,7 +291,7 @@ $undoBat = Join-Path -Path $spacedDir -ChildPath 'Undo Tablet Setup.bat'
 # Synthetic fixtures to prove Run startup disabling, protected startup keeping,
 # popup policy removal & restoration, and personal Downloads preservation.
 $hkcuRun = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-$fakeStartupName = 'ZmanimCiFakeBloatApp'
+$fakeStartupName = 'TestBloatAppCiNonEssential'
 $protectedStartupName = 'SecurityHealthCiProtected'
 $popupTestKey = 'HKCU:\SOFTWARE\Policies\Google\Chrome'
 $popupExistedBefore = (Get-RegistryValueInfo -KeyPath $popupTestKey -Name 'DefaultPopupsSetting').Existed

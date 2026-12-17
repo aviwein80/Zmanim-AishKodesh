@@ -135,7 +135,7 @@ $script:ProtectedStartupPatterns = @(
     'ePower'
     'CareCenter'
     'ACCStd'
-    'Zmanim'
+    'Zmanim\s*Board'
 )
 
 # Safe cleanmgr VolumeCaches subkeys (DownloadsFolder is explicitly excluded / forced to 0;
