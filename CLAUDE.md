@@ -14,11 +14,10 @@ davening times** (first shul: Aish Kodesh, Ramat Bet Shemesh) under the UP NEXT 
 - **Zero leaks over 24/7 uptime.** All DOM nodes are created once at startup and only mutated
   afterwards (`textContent`, attributes, classes). Every timer is a single stored handle that is
   cleared before it is re-armed. Event listeners are attached once (delegation), never per render.
-  **One sanctioned exception:** the Spotify `<iframe>` (Music mode), created only while Music mode is on,
-  online and has a link, and torn down (src → `about:blank`, removed, reference dropped) otherwise.
+  No iframes exist anywhere in the app.
 - **100% offline zmanim.** Zmanim, Hebrew date, parsha and candle lighting are computed on-device
   with `@hebcal/core`. The network is only used for weather (optional), the optional location
-  lookup/search in Settings, the optional Spotify player (Music mode), and app updates. Shul times are static JSON files of the app itself
+  lookup/search in Settings, opening Spotify in a separate browser window, and app updates. Shul times are static JSON files of the app itself
   (`public/shuls/`), precached by the service worker like the rest of the shell.
 - **No paid / keyed APIs.** Weather = Open-Meteo (free, no key), cached in `localStorage` scoped to
   the location's lat/lon. City search = Open-Meteo Geocoding; "my location" names the fix with
@@ -39,7 +38,7 @@ davening times** (first shul: Aish Kodesh, Ramat Bet Shemesh) under the UP NEXT 
 ## Architecture (`src/`)
 | File | Role |
 |---|---|
-| `config.ts` | Timing constants (overlay 7 s, shul overlay 18 s, settings idle, weather, lookup + shul fetch timeouts, shul retry, daily reload) |
+| `config.ts` | Timing constants (overlay 7 s, shul overlay 18 s, settings idle, weather, lookup + shul fetch timeouts, shul retry, daily reload, Spotify close poll 2 s, status note 5 s) |
 | `location.ts` | **Pure.** `BoardLocation` `{ name, lat, lon, tzid, il, defaultCandleOffset }`, 26 `PRESETS` (Bet Shemesh first = default), validation (`parseLocation`, IANA check, \|lat\| ≤ 64), `localStorage` persistence. Candle default: 40 Jerusalem/Bet Shemesh, 20 rest of Israel, 18 diaspora |
 | `lookup.ts` | One-time `getCurrentPosition` (never `watchPosition`) + reverse name/timezone; Open-Meteo city search (6 results). One AbortController/timer; calm `LookupError` messages; pure parsers are unit-tested |
 | `time.ts` | Timezone-safe helpers; display timezone = the selected city (`setBoardTimeZone`), `civilDate(instant, tz)`, `zonedInstant()`, `formatTimeIn()` (shul times in the shul's zone); `formatCountdown()` → `1h 22m` / `22m 59s` / `45s` (never `22:59`); `formatCountdownMinutes()` → `1h 12m` / `12m` (minyanim); `Intl` formatters cached per zone |
@@ -47,19 +46,17 @@ davening times** (first shul: Aish Kodesh, Ramat Bet Shemesh) under the UP NEXT 
 | `sky.ts` | **Pure.** Five auto-theme sky phases from the day's displayed zmanim: dawn (Alot→Netz), morning (→Chatzot), afternoon (→Plag), golden (→Tzeit), night (Tzeit→Alot) |
 | `arc.ts` | **Pure.** Piecewise-linear arc progress (Netz 0 → Chatzot 0.5 → Shkiah 1; Shkiah 0 → Chatzot HaLayla 0.5 → Netz 1) and SVG point math |
 | `calendar.ts` | Hebrew date (switches at Shkiah, "ליל" prefix), parsha + holidays on the Israel or diaspora schedule (`il`), today's holiday (ranked; BeHaB / Yom Kippur Katan / minor customs hidden; two significant events joined with " · ") |
-| `spotify.ts` | **Pure.** `parseSpotifyLink()`: playlist / album / track / artist / show / episode links (share links with `?si=`, `intl-xx/`, no scheme, embed links or a whole embed snippet, `spotify:<type>:<id>`) → `https://open.spotify.com/embed/<type>/<id>`, rebuilt from the validated type + 22-char id; otherwise a calm one-line message (`spotify.link` short links get their own) |
-| `music.ts` | Music mode prefs `{ view: 'board' \| 'music', link }` in `aishkodesh-board:music:v1` (link stored as the clean share URL, re-validated on load; no default link) |
-| `music-ui.ts` | `MusicPlayer`: the Spotify iframe lifecycle + `data-stage` (`off` / `empty` / `offline` / `player`) on `#music`; `online` / `offline` listeners attached once |
+| `music.ts` | **Pure** (apart from `clearLegacyMusicStorage()`). Constants (`SPOTIFY_URL`, `SPOTIFY_WINDOW_NAME`, `LEGACY_MUSIC_KEY`), `spotifyPopupRect()` / `spotifyPopupFeatures()` (right 2/3 popup geometry from `screen.avail*`, no `noopener`/`noreferrer`), and boot cleanup of the retired `aishkodesh-board:music:v1` key |
 | `settings.ts` | `localStorage` settings: theme, 12h/24h, candle offset 40/20/18 (first run = the location's default; choosing a city resets it to that city's default), arc placement, `rabbeinuTam` / `chatzotLayla` (both ON by default), `shulMode` `'1'` (default) / `'2'` |
 | `weather.ts` | Open-Meteo fetch every 30 min when online, `AbortController` timeout, cache scoped to lat/lon (another city's reading is never shown), `setLocation()` refetches; WMO code → colour SVG icon |
 | `wakelock.ts` | Screen Wake Lock with re-acquire on visibility; graceful no-op when unsupported |
-| `ui.ts` | Builds the DOM once, then pure "set if changed" renderers. Layout: header (Hebrew date, Gregorian date, parsha, colour weather icon + temp with the active city under it, gear); left column, top to bottom = live clock (`#clock`, largest text on screen, plain ink), the compact warm-tinted UP NEXT card (`#hero`: badge + Hebrew name on one line, name, accent-coloured time, MGA 72 line, progress bar, countdown, corner arc with sun glow / moon + stars / filled trail), then the shul card(s) (`#shuls`, fills the rest); right column = list (16 rows max, no scrolling). Header also has the 44 px+ Music toggle (`#music-btn`, `aria-pressed`). Settings sheet = Location column + Display column + a full-width Music row; `setView()` sets `<html data-view>`; `fitHeroHebrew()` hides the Hebrew zman name in Music mode when it does not fit (one layout read per full refresh) |
+| `ui.ts` | Builds the DOM once, then pure "set if changed" renderers. Layout: header (Hebrew date, Gregorian date, parsha, colour weather icon + temp with the active city under it, labelled ≥ 44 px **Spotify** button `#spotify-btn`, gear); left column, top to bottom = live clock (`#clock`, largest text on screen, plain ink), the compact warm-tinted UP NEXT card (`#hero`: badge + Hebrew name on one line, name, accent-coloured time, MGA 72 line, progress bar, countdown, corner arc with sun glow / moon + stars / filled trail), then the shul card(s) (`#shuls`, fills the rest); right column = list (16 rows max, no scrolling). Slim Spotify view adds `#minyan` + large **✕ Close Spotify** (`#spotify-close`). Settings sheet = Location column + Display column; `setView()` sets `<html data-view>`; `fitHeroHebrew()` hides the Hebrew zman name in Music mode when it does not fit (one layout read per full refresh); `showSpotifyNote()` / `hideSpotifyNote()` manage the self-dismissing status toast |
 | `shul.ts` | **Pure.** Shul JSON validation (`parseShulSchedule`, `parseShulIndex`), parsha-week matching (`findWeek`: hebcal parsha of the coming Shabbat, checked by date), `shulDay()` (weekday / Friday / Shabbat / special day; "netz" entries resolved from computed sunrise), bounded `ShulDayCache`, `getShulCard()` / `getShulOverlay()` views, `shulRows()` text for the DOM, `getNextMinyan()` + `minyanNote()` (Music mode) |
 | `shul-service.ts` | Loads `shuls/index.json` + the first two shul files once (one AbortController, `SHUL_TIMEOUT_MS`), retries every 15 min on failure and on `online`; per-slot state loading / empty / error / ready |
 | `shul-ui.ts` | Shul card(s) + expanded shul card: fixed row pools (8 per card, 9 per overlay column) created once; layouts `list` (1 Shul), `grid` (Friday/Shabbat), `compact` (2 Shuls); `msg` / `placeholder` states; Music mode's slim `#minyan` card (`renderMinyan()` per refresh, `renderMinyanCountdown()` per second) |
-| `main.ts` | Bootstrap + one self-aligning 1 s `setTimeout` loop; full refresh only on minute/zman boundaries or when the clock jumps backwards |
+| `main.ts` | Bootstrap + one self-aligning 1 s `setTimeout` loop; full refresh only on minute/zman boundaries or when the clock jumps backwards; Spotify side-window open/close + single 2 s `popup.closed` poll timer |
 | `polyfills.ts` | Must stay the first import of `main.ts` |
-| `sw/sw-template.js` | Service worker template; `vite.config.ts` injects the precache list (every `dist/` file, incl. `shuls/*.json`) + content hash at build, so a new shul JSON = a new SW = a new cache. Never intercepts Spotify hosts (`spotify.com`, `spotifycdn.com`, `scdn.co`, `spotify.link`) — explicit early return, before the same-origin check |
+| `sw/sw-template.js` | Service worker template; `vite.config.ts` injects the precache list (every `dist/` file, incl. `shuls/*.json`) + content hash at build, so a new shul JSON = a new SW = a new cache. Only intercepts same-origin `GET` requests under `BASE` |
 | `public/shuls/` | `index.json` (`[{ id, name, hebrewName, city, file }]`) + one schedule JSON per shul (`aish-kodesh.json`, generated — never hand-edit) |
 | `scripts/lib/aishkodesh-parse.mjs` | **Pure** sheet parser + validator (plain ESM JS, `@ts-check`, types in `.d.mts`), shared by the update script and Vitest |
 | `scripts/update-aishkodesh.mjs` | Downloads `condensed.pdf`, `pdftotext -layout` + `pdfinfo`, reads netz offsets from the shul's `times.html`, parses, validates, writes the JSON only if it changed and passed (`--check`, `--pdf`, `--text`, `--title`) |
@@ -128,27 +125,39 @@ Actions if the sheet has not changed for a while. Date-specific tests use the fr
 `tests/fixtures/aishkodesh-condensed.txt` (winter 5787), so they keep passing after the live JSON moves on.
 
 ## Music mode
-**Toggle:** the ♪ button in the header (between weather and the gear) switches board ⇄ Music mode; in Music mode it is
-filled (`aria-pressed="true"`) and the music side also has "← Back to board". The mode is saved at once in
-`aishkodesh-board:music:v1`, so it survives reloads and the 03:00 daily reload.
-**Layout** (`<html data-view="music">`, CSS only — the board's own nodes are reused): `.main` becomes 1fr / 2fr. Left third,
-top to bottom: live clock (still the largest time: `min(6.3rem, 9.2vw, 17vh)`), the UP NEXT card (badge, Hebrew name only if
-it fits, name, warm time, `IN 1h 22m` countdown; arc, progress bar and the MGA 72 line are hidden — the 72-min opinion stays
-in the tap-to-enlarge card) and `#minyan`, the next Aish Kodesh minyan (slot 0 only). The list, shul cards, arc and bar are
-`display: none`. Right two thirds: `#music` = the player stage + a quiet hint line + "Back to board".
-**Next minyan** (`getNextMinyan`): chronologically next non-flagged minyan across today + 2 days from the same `shulDay()`
-resolution as the cards, so Friday shows its own Shacharit / Mincha Gedola before Kabbalat Shabbat (the main card's Friday
-grid shows Shabbat times all day — deliberate difference). Tags: '' today, "Tomorrow", "Shabbat". Note line: context
-("Vayigash week", "Erev Shabbat …", "Shabbat …", "Asara B'Tevet · Fast", "· local time"), the short "**" note, and a skipped
-flagged value ("Mincha: sheet says 14:45 — check with the shul."). Out of season → "Schedule out of date" / "not started yet".
-Its countdown uses `formatCountdown()` (seconds under an hour) on the 1 s tick, like UP NEXT. Tap = expanded shul card.
-**Player:** Settings → Music text box ("Paste a Spotify link (Share → Copy link)"); a recognised paste saves at once (Save /
-Enter also works; empty + Save removes it); unrecognised → one calm line, nothing saved. No link → empty state with
-"Add a Spotify link" (opens Settings focused on the box). iframe: `src` = embed URL, `allow="autoplay; clipboard-write;
-encrypted-media; fullscreen; picture-in-picture"`, `loading="eager"`. `navigator.onLine` false / `offline` event → "Music needs
-internet" instead of the iframe; `online` → the player is rebuilt. Full-length playback needs the viewer signed in to
-Spotify in that same browser profile (third-party cookies for `open.spotify.com` allowed); otherwise Spotify plays
-30-second previews — hence the hint line.
+**Open:** the labelled **Spotify** button (`#spotify-btn`, ≥ 44 px) in the header opens full Spotify (`https://open.spotify.com`) directly inside the tap handler via `window.open(url, 'aishkodesh-spotify', features)`, where `features` sets `popup=yes` plus `left`, `top`, `width`, `height` covering the right two-thirds of `screen.availLeft/availTop/availWidth/availHeight` (falling back to 0 when `availLeft`/`availTop` are missing; Windows display scaling is already applied in CSS/DIP screen coordinates). Never pass `noopener` or `noreferrer` (either drops the window reference). Because Spotify runs in the same browser profile (`--user-data-dir`), signing in once persists across restarts. A second tap on **Spotify** while the popup is open brings it forward (`popup.focus()`) without navigating away.
+**Layout** (`<html data-view="music">`, CSS only — the board's own nodes are reused; zero `<iframe>` anywhere): `.main` becomes `1fr / 2fr`. Left third, top to bottom: live clock (still the largest time, ≥ 1.4× UP NEXT and minyan: `min(6rem, 7.4vw, 14vh)`), the UP NEXT card (badge, Hebrew name only if it fits, name, warm time, `IN 1h 22m` countdown; arc, progress bar and MGA 72 line are hidden), `#minyan` (next Aish Kodesh minyan, slot 0 only), and a large **✕ Close Spotify** button (`#spotify-close`, ≥ 48 px tall). Right two-thirds (`#spotify-space`) sits behind the Spotify popup window and shows a calm "Spotify is open" + **Show Spotify** focus button if the board window is tapped to front.
+**Next minyan** (`getNextMinyan`): chronologically next non-flagged minyan across today + 2 days from the same `shulDay()` resolution as the cards, so Friday shows its own Shacharit / Mincha Gedola before Kabbalat Shabbat (the main card's Friday grid shows Shabbat times all day — deliberate difference). Tags: '' today, "Tomorrow", "Shabbat". Note line: context ("Vayigash week", "Erev Shabbat …", "Shabbat …", "Asara B'Tevet · Fast", "· local time"), the short "**" note, and a skipped flagged value ("Mincha: sheet says 14:45 — check with the shul."). Out of season → "Schedule out of date" / "not started yet". Its countdown uses `formatCountdown()` (seconds under an hour) on the 1 s tick, like UP NEXT. Tap = expanded shul card.
+**Close & recovery:** tapping **✕ Close Spotify** calls `popup.close()`, stops the poll timer, and restores the full board. While the slim view is showing, one stored 2 s timer (`SPOTIFY_POLL_MS`) checks `popup.closed` and returns to the full board if Spotify was closed another way (e.g. its own ✕ or Alt+F4); the timer is stopped whenever leaving the slim view.
+**Offline, blocked, reload:** if `navigator.onLine` is false, nothing is opened — the board stays full and shows a self-dismissing note (`"Spotify needs internet"`). If `window.open` returns `null` (blocked), the board stays full and shows a short self-dismissing note. Reloads always return to the full board (the Spotify view is never persisted, and `window.open` is never called on boot; a surviving Spotify window stays open and is reused by target name on the next tap). On boot, `clearLegacyMusicStorage()` deletes the retired `aishkodesh-board:music:v1` key if present. The 03:00 daily reload is skipped while the Spotify view is showing.
+
+## Tablet launch flags
+Use **`--app=<url> --start-fullscreen`** with a dedicated **`--user-data-dir`** (do **not** use `--kiosk` or `--start-maximized`). The Spotify popup **is positioned cleanly over the right two-thirds** beside the visible slim left column — no fullscreen fallback is needed.
+
+**Recommended command lines (Windows):**
+```bat
+REM Microsoft Edge (pre-installed on Windows)
+"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --app=https://aviwein80.github.io/Zmanim-AishKodesh/ --start-fullscreen --user-data-dir="%LOCALAPPDATA%\ZmanimBoard\EdgeProfile" --no-first-run --no-default-browser-check
+
+REM Google Chrome
+"C:\Program Files\Google\Chrome\Application\chrome.exe" --app=https://aviwein80.github.io/Zmanim-AishKodesh/ --start-fullscreen --user-data-dir="%LOCALAPPDATA%\ZmanimBoard\ChromeProfile" --no-first-run --no-default-browser-check
+```
+
+**Why these flags work (empirical Windows evidence):**
+Tested on GitHub Actions `windows-latest` (Windows Server 2025 / Windows 11 core `10.0.26100`, display `1024×768`, work area `0,0 1024×720`) with Microsoft Edge `158.0.4370.61` and Google Chrome `158.0.8127.108`, measuring Win32 `GetWindowRect`, screenshots, cross-origin `window.open(..., 'aishkodesh-spotify', 'popup=yes,left=341,top=0,width=683,height=720')`, nested OAuth popups, `popup.close()`, and profile persistence across restart:
+
+| Browser & flags | Board `GetWindowRect` | Popup `GetWindowRect` | Sign-in persists | Verdict |
+|---|---|---|---|---|
+| **Edge `--app=<url> --start-fullscreen`** | `0,0,1024,768` (`1024×768`, no chrome/taskbar) | **`341,0,1024,720` (`683×720`)** — flush right of slim 1/3; slim titlebar, no URL bar | **Yes** (same `--user-data-dir`) | **Recommended** |
+| **Chrome `--app=<url> --start-fullscreen`** | `0,0,1024,768` (`1024×768`, no chrome/taskbar) | **`341,0,1024,720` (`683×720`)** — flush right of slim 1/3; slim titlebar, no URL bar | **Yes** (same `--user-data-dir`) | **Recommended** |
+| Edge `--kiosk <url> --edge-kiosk-type=fullscreen` | `0,0,1024,768` (forced **InPrivate**) | `0,0,1024,768` — opens as a fullscreen tab inside the kiosk window, covering the entire board | **No** (InPrivate wipes sign-in on restart) | **Reject** |
+| Chrome `--kiosk <url>` | `0,0,1024,768` | `325,0,1024,720` (`699×720`) — shifts 16 px onto the slim column and adds a URL bar (`646 px` inner height vs `681 px` in `--app`) | Yes | Inferior to `--app --start-fullscreen` |
+| Edge & Chrome `--app=<url> --start-maximized` | `-8,-8,1032,728` (maximized) | **`-8,-8,1032,728` (`1040×736`)** — `--start-maximized` forces every `window.open` popup maximized, covering the slim column and `✕ Close Spotify` | Yes | **Reject** |
+
+**Additional verified details for `--app=<url> --start-fullscreen`:**
+- Popups from the board's own origin are allowed on direct user tap (`window.open` returns a live handle).
+- Nested OAuth sign-in popups opened from inside the Spotify popup (`window.open` on a click) also open normally (`420×480`, not blocked).
+- Tapping **✕ Close Spotify** on the slim left column closes the popup (`popup.closed` → `true`) and immediately returns the board window to foreground fullscreen (`0,0,1024,768`, taskbar hidden again). While the non-fullscreen popup window is active, Windows temporarily displays the taskbar along the bottom; the board itself stays fullscreen behind it.
 
 ## Runtime behaviour worth knowing
 - `?at=<ISO with offset>` simulates another moment (clock keeps running), e.g. `?at=2026-12-18T15:50:00%2B02:00`.
@@ -162,10 +171,11 @@ Spotify in that same browser profile (third-party cookies for `open.spotify.com`
 - An inline watchdog in `index.html` shows a "browser too old" notice if the module never starts.
 - Kiosk/bookmark URL must end with a slash (`…/Zmanim-AishKodesh/`); without it the page is outside the SW scope.
 - Settings live in `localStorage` key `aishkodesh-board:settings:v1`; location in `aishkodesh-board:location:v1`;
-  weather cache in `aishkodesh-board:weather:v1` (with lat/lon; ignored for any other place); Music mode + Spotify link
-  in `aishkodesh-board:music:v1`. SW caches are `aishkodesh-board-<hash>`.
+  weather cache in `aishkodesh-board:weather:v1` (with lat/lon; ignored for any other place).
+  The retired `aishkodesh-board:music:v1` key from the old embed mode is deleted on boot and never written.
+  SW caches are `aishkodesh-board-<hash>`.
 - The shul card renders inside `refresh()` (minute / zman boundaries) in its own try/catch; the shul overlay re-renders
-  there too. The daily reload is skipped while either overlay is open.
+  there too. The daily reload is skipped while either overlay or the Spotify side-window view is showing.
 - The auto theme sets `data-theme` (light/dark) plus `data-sky` (5 phases) on `<html>`; manual Light/Dark
   remove `data-sky`. Phases flip only at zman times, which are already refresh boundaries.
 - Playwright for `verify:browser` is not a dependency (use a global install / `npx playwright install chromium`).
@@ -179,10 +189,10 @@ npm test                 # Vitest: zmanim (GRA+MGA, rollover, from-Tzeit edge), 
                          # weather-cache scoping, lookup parsers, sky phases, settings, header calendar, arc math,
                          # shul sheet parser (19 parshiyot, Asara B'Tevet, ** weeks, Ki Tisa flag, broken-sheet
                          # failures), parsha-week matching, netz resolution, weekday/Friday/Shabbat/fast-day cards,
-                         # out of date, 1 vs 2 shuls, expanded card, Spotify link normaliser (6 types, ?si=, intl-xx,
-                         # spotify: URIs, invalid links), Music mode persistence, Music-mode next minyan
+                         # out of date, 1 vs 2 shuls, expanded card, Spotify side-window geometry + features +
+                         # legacy storage cleanup, Music-mode next minyan
 npm run preview &        # http://localhost:4173/Zmanim-AishKodesh/
-npm run verify:browser   # Playwright (global install): 800x480 + 1024x600 overflow in auto-12h / light-12h /
+npm run verify:browser   # Playwright (global install): 800x480 + 1024x600 + 1280x800 overflow in auto-12h / light-12h /
                          # dark-24h, live clock ≥ 1.4× the UP NEXT time, human countdown format,
                          # overlay open + 7 s auto-dismiss, network drop + in-place reload,
                          # offline restart (SW fetches blocked too), Erev Shabbat 16 rows, Tzeit → Rabbeinu Tam →
@@ -191,12 +201,15 @@ npm run verify:browser   # Playwright (global install): 800x480 + 1024x600 overf
                          # Asara B'Tevet / Ki Tisa "check" / out of date, expanded shul card (fits, 18 s dismiss,
                          # ✕ / tap outside), 2 Shuls (placeholder + fixture shul), shul card offline from the SW
                          # cache, zero CSS animations, zero console errors (weather/geocoding APIs are mocked);
-                         # Music mode (open.spotify.com answered by a stub page): slim column zero overflow at 9
-                         # moments × 3 variants, clock ≥ 1.4× UP NEXT + minyan, minyan card content, 1 s countdowns,
-                         # iframe only in Music mode + torn down on leaving, empty state → Settings → Music box,
-                         # bad / good link, offline note → player back on `online`, offline reload, mode survives
-                         # reload, both overlays, SW never serves/caches Spotify, header button ≥ 44 px.
-                         # VERIFY_ONLY=music runs just the Music pass.
+                         # Spotify side-window mode (window.open stubbed with an init script): labelled ≥ 44 px
+                         # Spotify header button, no Music link box in Settings, legacy key deleted on boot,
+                         # popup opens only on tap with open.spotify.com + 'aishkodesh-spotify' + 1/3-2/3 geometry
+                         # (no noopener/noreferrer), second tap focuses existing popup, slim column zero overflow
+                         # at 9 moments × 3 variants with large ✕ Close Spotify button, clock ≥ 1.4× UP NEXT +
+                         # minyan, minyan card content, 1 s countdowns, ✕ Close Spotify calls close() and restores
+                         # board, external close restores board within ~2 s, blocked popup note, offline note
+                         # ("Spotify needs internet", opens nothing), reload returns to full board, zero iframes,
+                         # both overlays. VERIFY_ONLY=music runs just the Spotify pass.
 npm run update:shul -- --check   # live sheet: download + parse + validate, writes nothing (needs poppler-utils)
 ```
 

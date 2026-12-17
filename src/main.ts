@@ -2,18 +2,16 @@ import './polyfills'; // must stay first: patches built-ins before @hebcal/core 
 import './style.css';
 import { arcProgress } from './arc';
 import { EMPTY_HEADER, getHeaderInfo, type HeaderInfo } from './calendar';
-import { DAILY_RELOAD_HOUR, DAILY_RELOAD_MIN_UPTIME_MS, OVERLAY_MS, SETTINGS_IDLE_MS, SHUL_OVERLAY_MS } from './config';
+import { DAILY_RELOAD_HOUR, DAILY_RELOAD_MIN_UPTIME_MS, OVERLAY_MS, SETTINGS_IDLE_MS, SHUL_OVERLAY_MS, SPOTIFY_NOTE_MS, SPOTIFY_POLL_MS } from './config';
 import { PRESETS, loadLocation, saveLocation, toLocation, type BoardLocation } from './location';
 import { LocationLookup, LookupError, type SearchResult } from './lookup';
-import { loadMusicPrefs, saveMusicPrefs, type BoardView, type MusicPrefs } from './music';
-import { MusicPlayer } from './music-ui';
+import { SPOTIFY_URL, SPOTIFY_WINDOW_NAME, clearLegacyMusicStorage, spotifyPopupFeatures, type BoardView, type ScreenMetrics } from './music';
 import { loadSettings, parseSettings, saveSettings, withSetting, type Settings } from './settings';
 import { phaseTheme, skyPhase } from './sky';
 import { registerServiceWorker } from './sw-register';
 import { getNextMinyan, getShulCard, getShulOverlay } from './shul';
 import { ShulService } from './shul-service';
 import { ShulUI, type MinyanCardState, type ShulCardState } from './shul-ui';
-import { parseSpotifyLink, type SpotifyLink } from './spotify';
 import { nextTickDelay, setBoardTimeZone, zonedParts } from './time';
 import { BAR_STEPS, BoardUI } from './ui';
 import { WakeLockKeeper } from './wakelock';
@@ -49,9 +47,9 @@ const wakeLock = new WakeLockKeeper();
 // Weather age is measured in real time (not the simulated `?at=` clock).
 const weather = new WeatherService(place, (w) => ui.renderWeather(w, Date.now()));
 const lookup = new LocationLookup();
-/** Music mode on/off + the saved Spotify link (own localStorage key). */
-let music: MusicPrefs = loadMusicPrefs();
-const player = new MusicPlayer();
+/** Always boots on the full board; switches to 'music' only while the Spotify side window is open. */
+let view: BoardView = 'board';
+let spotifyWin: Window | null = null;
 /** Music mode: start of the next minyan shown in the slim card (NaN when none). */
 let minyanNext = NaN;
 /** Latest search results (at most 6), replaced on each search. */
@@ -66,6 +64,8 @@ let tickTimer: ReturnType<typeof setTimeout> | undefined;
 let overlayTimer: ReturnType<typeof setTimeout> | undefined;
 let settingsTimer: ReturnType<typeof setTimeout> | undefined;
 let shulOverlayTimer: ReturnType<typeof setTimeout> | undefined;
+let spotifyPollTimer: ReturnType<typeof setInterval> | undefined;
+let spotifyNoteTimer: ReturnType<typeof setTimeout> | undefined;
 
 // ---------------------------------------------------------------------------
 // Rendering
@@ -74,7 +74,7 @@ let shulOverlayTimer: ReturnType<typeof setTimeout> | undefined;
 /** Full refresh: runs at minute boundaries, when a zman passes, and on setting changes. */
 function refresh(now: number): void {
   const fmt = settings.timeFormat;
-  const inMusic = music.view === 'music';
+  const inMusic = view === 'music';
   const s = getBoardState(now, cache);
   state = s;
 
@@ -132,7 +132,7 @@ function refresh(now: number): void {
 
 /** Music mode's slim column: the next minyan at the first shul (same shul module as the cards). */
 function renderMinyan(now: number): void {
-  if (music.view !== 'music') {
+  if (view !== 'music') {
     minyanNext = NaN;
     return;
   }
@@ -189,9 +189,10 @@ function renderShuls(now: number, inMusic: boolean): void {
 /**
  * Memory-hygiene safety net for 24/7 uptime: reload once a day in the small hours, but only
  * when a service worker controls the page (so the reload is served from cache, even offline).
+ * Skipped while an overlay or the Spotify side-window view is showing.
  */
 function maybeDailyReload(now: number): void {
-  if (clockOffset !== 0 || ui.overlayZman || shulUi.overlaySlot >= 0) return;
+  if (clockOffset !== 0 || ui.overlayZman || shulUi.overlaySlot >= 0 || view === 'music') return;
   if (Date.now() - startedAt < DAILY_RELOAD_MIN_UPTIME_MS) return;
   const min = Math.floor(now / 60_000);
   if (min === lastReloadCheckMin) return;
@@ -210,7 +211,7 @@ function tick(): void {
     // `now < lastTickAt`: the device clock was set back (NTP/NITZ correction). nextRefreshAt
     // was computed from the old clock, so refresh now instead of freezing until it is reached.
     if (!state || now >= nextRefreshAt || now < lastTickAt) refresh(now);
-    const inMusic = music.view === 'music';
+    const inMusic = view === 'music';
     if (state) ui.renderCountdown(state, now, inMusic ? null : zmanProgress(state, now));
     if (Number.isFinite(minyanNext)) shulUi.renderMinyanCountdown(minyanNext - now);
   } catch (err) {
@@ -236,7 +237,7 @@ function scheduleTick(): void {
     return;
   }
   const now = clock();
-  const inMusic = music.view === 'music';
+  const inMusic = view === 'music';
   const delay = state
     ? nextTickDelay({
         now,
@@ -295,40 +296,116 @@ function closeShulOverlay(): void {
 }
 
 // ---------------------------------------------------------------------------
-// Music mode
+// Spotify side window
 // ---------------------------------------------------------------------------
-/** Board ⇄ Music mode. Saved at once, so a reload (incl. the 03:00 one) keeps it. */
-function applyView(view: BoardView): void {
-  music = { ...music, view };
-  saveMusicPrefs(music);
-  ui.setView(view);
-  player.setActive(view === 'music'); // creates / fully removes the Spotify iframe
+function showSpotifyNote(message: string): void {
+  clearTimeout(spotifyNoteTimer);
+  ui.showSpotifyNote(message);
+  spotifyNoteTimer = setTimeout(() => {
+    spotifyNoteTimer = undefined;
+    ui.hideSpotifyNote();
+  }, SPOTIFY_NOTE_MS);
+}
+
+function clearSpotifyNote(): void {
+  clearTimeout(spotifyNoteTimer);
+  spotifyNoteTimer = undefined;
+  ui.hideSpotifyNote();
+}
+
+function stopSpotifyPoll(): void {
+  if (spotifyPollTimer !== undefined) {
+    clearInterval(spotifyPollTimer);
+    spotifyPollTimer = undefined;
+  }
+}
+
+function enterBoardView(): void {
+  stopSpotifyPoll();
+  spotifyWin = null;
+  if (view !== 'board') {
+    view = 'board';
+    ui.setView('board');
+    forceRefresh();
+  }
+}
+
+function startSpotifyPoll(): void {
+  stopSpotifyPoll();
+  spotifyPollTimer = setInterval(() => {
+    if (!spotifyWin || spotifyWin.closed) enterBoardView();
+  }, SPOTIFY_POLL_MS);
+}
+
+/**
+ * Open full Spotify in a side popup window covering the right two-thirds of the screen,
+ * or bring the existing Spotify window forward if it is already open. Must be called directly
+ * inside a user tap handler so the popup blocker allows `window.open`.
+ */
+function openSpotify(): void {
+  if (spotifyWin && !spotifyWin.closed) {
+    try {
+      spotifyWin.focus();
+    } catch {
+      /* ignore */
+    }
+    if (view !== 'music') {
+      view = 'music';
+      ui.setView('music');
+      startSpotifyPoll();
+      forceRefresh();
+    }
+    return;
+  }
+  spotifyWin = null;
+  if (!navigator.onLine) {
+    enterBoardView();
+    showSpotifyNote('Spotify needs internet');
+    return;
+  }
+  // Never pass noopener/noreferrer: either one loses the window reference so we could not close it.
+  const features = spotifyPopupFeatures(window.screen as unknown as ScreenMetrics);
+  let win: Window | null = null;
+  try {
+    win = window.open(SPOTIFY_URL, SPOTIFY_WINDOW_NAME, features);
+  } catch {
+    win = null;
+  }
+  if (!win || win.closed) {
+    enterBoardView();
+    showSpotifyNote('Spotify window was blocked — allow pop-ups for this board');
+    return;
+  }
+  clearSpotifyNote();
+  closeOverlay();
+  closeShulOverlay();
+  spotifyWin = win;
+  try {
+    win.focus();
+  } catch {
+    /* ignore */
+  }
+  view = 'music';
+  ui.setView('music');
+  startSpotifyPoll();
   forceRefresh();
 }
 
-function musicIdleMessage(link: SpotifyLink | null): string {
-  return link
-    ? `Saved: Spotify ${link.label.toLowerCase()}. Paste a new link to change it, or clear the box and Save.`
-    : 'Playlist, album, song, artist, podcast or episode links all work.';
-}
-
-/** Settings → Music: validate, normalise, save; a calm one-line message when not recognised. */
-function saveMusicLink(text: string): void {
-  const r = parseSpotifyLink(text);
-  if (r.ok) {
-    music = { ...music, link: r.link };
-    saveMusicPrefs(music);
-    player.setLink(r.link);
-    const where = music.view === 'music' ? 'it is on the Music side now.' : 'tap ♪ in the top bar to play it.';
-    ui.renderMusicSettings(r.link.shareUrl, `Saved: Spotify ${r.link.label.toLowerCase()} — ${where}`);
-  } else if (r.reason === 'empty') {
-    const had = music.link !== null;
-    music = { ...music, link: null };
-    saveMusicPrefs(music);
-    player.setLink(null);
-    ui.renderMusicSettings('', had ? 'Spotify link removed.' : musicIdleMessage(null));
-  } else {
-    ui.renderMusicSettings('', r.message, true, true); // keep what they pasted so they can fix it
+function closeSpotify(): void {
+  const win = spotifyWin;
+  spotifyWin = null;
+  stopSpotifyPoll();
+  if (win) {
+    try {
+      win.close();
+    } catch {
+      /* ignore */
+    }
+  }
+  if (view !== 'board') {
+    view = 'board';
+    ui.setView('board');
+    forceRefresh();
   }
 }
 
@@ -420,20 +497,13 @@ function armSettingsTimer(): void {
   settingsTimer = setTimeout(closeSettings, SETTINGS_IDLE_MS);
 }
 
-function openSettings(focusMusic = false): void {
+function openSettings(): void {
   closeOverlay();
   closeShulOverlay();
   ui.renderLocation(place);
   ui.setLocationMessage('');
   ui.renderSettings(settings, settingsStatus());
-  ui.renderMusicSettings(music.link ? music.link.shareUrl : '', musicIdleMessage(music.link));
-  ui.musicSettings.classList.toggle('is-target', focusMusic);
   ui.settingsPanel.hidden = false;
-  if (focusMusic) {
-    // Straight to the Music box (from the Music side's empty state): ready to paste.
-    ui.musicSettings.scrollIntoView({ block: 'nearest' });
-    ui.musicInput.focus();
-  }
   armSettingsTimer();
 }
 
@@ -443,7 +513,7 @@ function closeSettings(): void {
   lookup.cancel();
   ui.setGeoBusy(false);
   // Drop the on-screen keyboard.
-  if (document.activeElement === ui.locInput || document.activeElement === ui.musicInput) (document.activeElement as HTMLElement).blur();
+  if (document.activeElement === ui.locInput) (document.activeElement as HTMLElement).blur();
   ui.settingsPanel.hidden = true;
 }
 
@@ -503,25 +573,17 @@ ui.locForm.addEventListener('submit', (e) => {
 });
 // Typing counts as activity: keep the sheet open while the user types.
 ui.locInput.addEventListener('input', armSettingsTimer);
-ui.musicForm.addEventListener('submit', (e) => {
-  e.preventDefault();
-  armSettingsTimer();
-  saveMusicLink(ui.musicInput.value);
-});
-// A pasted link that is recognised is saved straight away (no need to find "Save").
-ui.musicInput.addEventListener('input', () => {
-  armSettingsTimer();
-  const r = parseSpotifyLink(ui.musicInput.value);
-  if (r.ok && r.link.shareUrl !== music.link?.shareUrl) saveMusicLink(ui.musicInput.value);
-});
-ui.musicBtn.addEventListener('click', (e) => {
+ui.spotifyBtn.addEventListener('click', (e) => {
   e.stopPropagation();
-  applyView(music.view === 'music' ? 'board' : 'music');
+  openSpotify();
 });
-player.pane.addEventListener('click', (e) => {
-  const target = e.target instanceof Element ? e.target : null;
-  if (target?.closest('#music-back')) applyView('board');
-  else if (target?.closest('#music-setup')) openSettings(true);
+ui.spotifyClose.addEventListener('click', (e) => {
+  e.stopPropagation();
+  closeSpotify();
+});
+ui.spotifyFocus.addEventListener('click', (e) => {
+  e.stopPropagation();
+  openSpotify();
 });
 shulUi.minyan.addEventListener('click', () => openShulOverlay(0));
 document.addEventListener('keydown', (e) => {
@@ -542,19 +604,18 @@ document.addEventListener('visibilitychange', () => {
     clearTimeout(tickTimer);
     tickTimer = undefined;
   } else {
-    forceRefresh();
+    if (view === 'music' && (!spotifyWin || spotifyWin.closed)) enterBoardView();
+    else forceRefresh();
   }
 });
 
 // ---------------------------------------------------------------------------
 // Boot
 // ---------------------------------------------------------------------------
+clearLegacyMusicStorage(); // clean migration: remove retired embed-mode key, always boot to full board
 ui.setArcPlacement(settings.arc);
 ui.renderLocation(place);
-ui.setView(music.view);
-player.start();
-player.setLink(music.link);
-player.setActive(music.view === 'music');
+ui.setView(view);
 forceRefresh();
 shuls.start();
 weather.start();

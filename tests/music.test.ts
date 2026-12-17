@@ -1,83 +1,73 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { DEFAULT_MUSIC, MUSIC_KEY, loadMusicPrefs, parseMusicPrefs, saveMusicPrefs } from '../src/music';
+import {
+  LEGACY_MUSIC_KEY,
+  SPOTIFY_URL,
+  SPOTIFY_WINDOW_NAME,
+  clearLegacyMusicStorage,
+  spotifyPopupFeatures,
+  spotifyPopupRect,
+} from '../src/music';
 import { MARKED_NOTE, ShulDayCache, getNextMinyan, minyanNote, parseShulSchedule, type ShulSchedule } from '../src/shul';
-import { SPOTIFY_TYPES, parseSpotifyLink } from '../src/spotify';
 import { formatTimeIn } from '../src/time';
 import { buildSchedule } from '../scripts/lib/aishkodesh-parse.mjs';
 
-const ID = '37i9dQZF1DXcBWIGoYBM5M'; // 22-character base-62 Spotify id
-const embed = (type: string, id = ID) => `https://open.spotify.com/embed/${type}/${id}`;
-const parsed = (s: string) => {
-  const r = parseSpotifyLink(s);
-  if (!r.ok) throw new Error(`not recognised: ${s} (${r.reason})`);
-  return r.link;
-};
-
-describe('Spotify link → official embed URL', () => {
-  it('all six types from share links', () => {
-    for (const type of SPOTIFY_TYPES) {
-      const l = parsed(`https://open.spotify.com/${type}/${ID}`);
-      expect(l).toMatchObject({ type, id: ID, embedUrl: embed(type), shareUrl: `https://open.spotify.com/${type}/${ID}` });
-    }
-    expect(parsed(`https://open.spotify.com/track/${ID}`).label).toBe('Song');
-    expect(parsed(`https://open.spotify.com/show/${ID}`).label).toBe('Podcast');
-    expect(parsed(`https://open.spotify.com/episode/${ID}`).label).toBe('Podcast episode');
+describe('Spotify side-window geometry & features', () => {
+  it('uses open.spotify.com and the fixed window name', () => {
+    expect(SPOTIFY_URL).toBe('https://open.spotify.com');
+    expect(SPOTIFY_WINDOW_NAME).toBe('aishkodesh-spotify');
   });
 
-  it('drops ?si=… and other query strings / fragments', () => {
-    expect(parsed(`https://open.spotify.com/playlist/${ID}?si=a1b2c3d4e5f6&utm_source=copy-link`).embedUrl).toBe(embed('playlist'));
-    expect(parsed(`https://open.spotify.com/album/${ID}?si=XyZ#frag`).embedUrl).toBe(embed('album'));
-    expect(parsed(`https://open.spotify.com/track/${ID}#t=30`).embedUrl).toBe(embed('track'));
+  it('positions the popup over the right two thirds for standard tablet viewports', () => {
+    expect(spotifyPopupRect({ availLeft: 0, availTop: 0, availWidth: 1280, availHeight: 800 })).toEqual({
+      left: 427,
+      top: 0,
+      width: 853,
+      height: 800,
+    });
+    expect(spotifyPopupRect({ availLeft: 0, availTop: 0, availWidth: 1024, availHeight: 600 })).toEqual({
+      left: 341,
+      top: 0,
+      width: 683,
+      height: 600,
+    });
+    expect(spotifyPopupRect({ availLeft: 0, availTop: 0, availWidth: 800, availHeight: 480 })).toEqual({
+      left: 267,
+      top: 0,
+      width: 533,
+      height: 480,
+    });
   });
 
-  it('handles intl-xx/ path segments', () => {
-    expect(parsed(`https://open.spotify.com/intl-he/playlist/${ID}?si=abc`).embedUrl).toBe(embed('playlist'));
-    expect(parsed(`https://open.spotify.com/intl-de/album/${ID}`).embedUrl).toBe(embed('album'));
-    expect(parsed(`https://open.spotify.com/intl-pt-BR/artist/${ID}`).embedUrl).toBe(embed('artist'));
+  it('falls back to 0 when availLeft/availTop are missing and to width/height when avail size is missing', () => {
+    expect(spotifyPopupRect({ availWidth: 1024, availHeight: 720 })).toEqual({
+      left: 341,
+      top: 0,
+      width: 683,
+      height: 720,
+    });
+    expect(spotifyPopupRect({ width: 1280, height: 720 })).toEqual({
+      left: 427,
+      top: 0,
+      width: 853,
+      height: 720,
+    });
   });
 
-  it('spotify:<type>:<id> URIs (and the legacy user playlist URI)', () => {
-    for (const type of SPOTIFY_TYPES) expect(parsed(`spotify:${type}:${ID}`).embedUrl).toBe(embed(type));
-    expect(parsed(`spotify:user:someone:playlist:${ID}`).embedUrl).toBe(embed('playlist'));
+  it('honours non-zero availLeft/availTop (taskbar on left/top or secondary display) and Windows DIP scaling', () => {
+    // 1920x1080 display at 150% Windows scaling reports availWidth=1280, availHeight=680 (DIPs)
+    expect(spotifyPopupRect({ availLeft: 40, availTop: 24, availWidth: 1240, availHeight: 680 })).toEqual({
+      left: 453,
+      top: 24,
+      width: 827,
+      height: 680,
+    });
   });
 
-  it('tolerates what people actually paste', () => {
-    expect(parsed(`  open.spotify.com/playlist/${ID}  `).embedUrl).toBe(embed('playlist')); // no scheme, spaces
-    expect(parsed(`http://open.spotify.com/show/${ID}`).embedUrl).toBe(embed('show'));
-    expect(parsed(`https://open.spotify.com/embed/episode/${ID}?utm_source=generator`).embedUrl).toBe(embed('episode'));
-    expect(parsed(`https://open.spotify.com/user/spotify/playlist/${ID}`).embedUrl).toBe(embed('playlist'));
-    expect(parsed(`Listen: https://open.spotify.com/album/${ID}?si=1 — enjoy`).embedUrl).toBe(embed('album'));
-    expect(
-      parsed(`<iframe style="border-radius:12px" src="https://open.spotify.com/embed/playlist/${ID}?utm_source=generator" width="100%" height="352"></iframe>`).embedUrl,
-    ).toBe(embed('playlist'));
-    expect(parsed(`HTTPS://OPEN.SPOTIFY.COM/PLAYLIST/${ID}`).embedUrl).toBe(embed('playlist')); // id case is kept
-  });
-
-  it('invalid links get a calm one-line message and are never turned into a URL', () => {
-    const bad = (s: unknown, reason: string) => {
-      const r = parseSpotifyLink(s);
-      expect(r.ok).toBe(false);
-      if (!r.ok) {
-        expect(r.reason).toBe(reason);
-        if (reason !== 'empty') expect(r.message).toMatch(/^[^\n]{20,120}$/);
-      }
-    };
-    bad('', 'empty');
-    bad('   ', 'empty');
-    bad(null, 'empty');
-    bad(42, 'empty');
-    bad('hello world', 'invalid');
-    bad('https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'invalid');
-    bad(`https://open.spotify.com.evil.example/playlist/${ID}`, 'invalid');
-    bad(`https://xopen.spotify.com/playlist/${ID}`, 'invalid');
-    bad(`https://open.spotify.com/playlist/${ID}extra`, 'unsupported'); // id too long
-    bad('https://open.spotify.com/playlist/short', 'unsupported');
-    bad('https://open.spotify.com/user/someone', 'unsupported');
-    bad('https://open.spotify.com/genre/0JQ5DAqbMKFQ00XGBls6ym', 'unsupported');
-    bad('spotify:collection:tracks', 'unsupported');
-    bad('https://spotify.link/AbCdEfGhIjK', 'short-link');
-    bad('javascript:alert(1)//open.spotify', 'invalid');
+  it('builds popup=yes features without noopener or noreferrer', () => {
+    const f = spotifyPopupFeatures({ availLeft: 0, availTop: 0, availWidth: 1024, availHeight: 720 });
+    expect(f).toBe('popup=yes,left=341,top=0,width=683,height=720');
+    expect(f).not.toMatch(/noopener|noreferrer/i);
   });
 });
 
@@ -97,7 +87,7 @@ class MemoryStorage {
 
 const g = globalThis as unknown as { localStorage?: MemoryStorage };
 
-describe('Music mode persistence', () => {
+describe('Legacy music storage migration', () => {
   beforeEach(() => {
     g.localStorage = new MemoryStorage();
   });
@@ -105,40 +95,19 @@ describe('Music mode persistence', () => {
     delete g.localStorage;
   });
 
-  it('first run: the normal board, no link (no default link)', () => {
-    expect(loadMusicPrefs()).toEqual(DEFAULT_MUSIC);
-    expect(DEFAULT_MUSIC).toEqual({ view: 'board', link: null });
+  it('deletes the retired aishkodesh-board:music:v1 key without touching other keys', () => {
+    expect(LEGACY_MUSIC_KEY).toBe('aishkodesh-board:music:v1');
+    localStorage.setItem(LEGACY_MUSIC_KEY, JSON.stringify({ view: 'music', link: 'https://open.spotify.com/playlist/abc' }));
+    localStorage.setItem('aishkodesh-board:settings:v1', '{"theme":"dark"}');
+    clearLegacyMusicStorage();
+    expect(localStorage.getItem(LEGACY_MUSIC_KEY)).toBeNull();
+    expect(localStorage.getItem('aishkodesh-board:settings:v1')).toBe('{"theme":"dark"}');
   });
 
-  it('this app’s own key, distinct from Zmanim1 (same origin)', () => {
-    expect(MUSIC_KEY).toBe('aishkodesh-board:music:v1');
-    expect(MUSIC_KEY.startsWith('zmanim-board')).toBe(false);
-  });
-
-  it('Music mode + link survive a reload (save → load)', () => {
-    const link = parsed(`https://open.spotify.com/intl-he/playlist/${ID}?si=abc`);
-    saveMusicPrefs({ view: 'music', link });
-    const stored = JSON.parse(localStorage.getItem(MUSIC_KEY)!);
-    expect(stored).toEqual({ view: 'music', link: `https://open.spotify.com/playlist/${ID}` });
-    const back = loadMusicPrefs();
-    expect(back.view).toBe('music');
-    expect(back.link?.embedUrl).toBe(embed('playlist'));
-    saveMusicPrefs({ view: 'board', link: back.link });
-    expect(loadMusicPrefs()).toMatchObject({ view: 'board', link: { type: 'playlist', id: ID } });
-  });
-
-  it('corrupt or tampered storage falls back safely', () => {
-    localStorage.setItem(MUSIC_KEY, '{not json');
-    expect(loadMusicPrefs()).toEqual(DEFAULT_MUSIC);
-    expect(parseMusicPrefs({ view: 'party', link: 'https://evil.example/x' })).toEqual(DEFAULT_MUSIC);
-    expect(parseMusicPrefs({ view: 'music', link: 42 })).toEqual({ view: 'music', link: null });
-    expect(parseMusicPrefs(null)).toEqual(DEFAULT_MUSIC);
-  });
-
-  it('no storage at all (private mode): defaults, and saving does not throw', () => {
+  it('is a safe no-op when the key is absent or localStorage is unavailable', () => {
+    expect(() => clearLegacyMusicStorage()).not.toThrow();
     delete g.localStorage;
-    expect(loadMusicPrefs()).toEqual(DEFAULT_MUSIC);
-    expect(() => saveMusicPrefs({ view: 'music', link: null })).not.toThrow();
+    expect(() => clearLegacyMusicStorage()).not.toThrow();
   });
 });
 

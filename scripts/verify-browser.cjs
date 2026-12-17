@@ -24,13 +24,15 @@
  *      re-renders in America/New_York with diaspora candle lighting and New York weather, and
  *      survives an offline reload; city search (and its offline note); one-time geolocation
  *      (granted → named city; denied → calm message)
- *   8. Music mode (open.spotify.com answered by a local stub page): slim left column (clock →
- *      UP NEXT → next Aish Kodesh minyan) with zero overflow at several moments in auto-12h /
- *      light-12h / dark-24h; the Spotify iframe exists only in Music mode and is torn down on
- *      leaving; empty state + Settings → Music (straight to the box, calm message for a bad link,
- *      a pasted link is normalised and saved); offline note → player back on `online`; the mode
- *      survives a reload (also offline); both enlarge overlays from the slim column; the service
- *      worker never serves or caches Spotify; zero app console errors and zero CSS animations
+ *   8. Spotify side-window mode (window.open stubbed with an init script): labelled >=44 px header
+ *      Spotify button; popup opens only on tap with https://open.spotify.com, target
+ *      'aishkodesh-spotify' and 1/3-2/3 geometry (no noopener/noreferrer); second tap brings it
+ *      forward; slim left column (clock → UP NEXT → next Aish Kodesh minyan → large ✕ Close Spotify)
+ *      with zero overflow at 9 moments × 3 variants across 800x480 / 1024x600 / 1280x800; ✕ Close
+ *      Spotify calls popup.close() and restores the full board; external close returns within ~2 s;
+ *      blocked popup and offline each show a short note and keep the full board; reload returns to
+ *      the full board; retired aishkodesh-board:music:v1 key deleted on boot; zero iframes anywhere;
+ *      no Music link box in Settings; both enlarge overlays; zero app console errors and animations
  *
  * Weather / geocoding APIs are answered by local mocks (deterministic; Open-Meteo rate-limits
  * shared CI IPs).
@@ -76,10 +78,9 @@ const LOCATION_KEY = 'aishkodesh-board:location:v1';
 const NEW_YORK = { name: 'New York', lat: 40.7128, lon: -74.006, tzid: 'America/New_York', il: false, defaultCandleOffset: 18 };
 const PRIVACY_NOTE = 'Checks your location once to set your city, saves it on this device, and never tracks you again.';
 const COUNTDOWN_RE = /^(\d+h \d+m|\d+m \d+s|\d+s)$/;
-const MUSIC_KEY = 'aishkodesh-board:music:v1';
-const SPOTIFY_ID = '37i9dQZF1DXcBWIGoYBM5M';
-const SPOTIFY_EMBED = `https://open.spotify.com/embed/playlist/${SPOTIFY_ID}`;
-const SPOTIFY_ALLOW = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
+const LEGACY_MUSIC_KEY = 'aishkodesh-board:music:v1';
+const SPOTIFY_URL = 'https://open.spotify.com';
+const SPOTIFY_WINDOW_NAME = 'aishkodesh-spotify';
 const MUSIC_MOMENTS = [
   ['weekday', '2026-12-13T08:00:00+02:00'],
   ['erev-shabbat', '2026-12-18T15:50:00+02:00'],
@@ -178,11 +179,11 @@ function auditLayout() {
     ['#hero', '#hero .hero-eyebrow, #hero .hero-name, #hero .hero-he, #hero .hero-time, #hero .hero-countdown'],
     ['#list', '#list .row'],
     ['#minyan', '#minyan .minyan-eyebrow > *, #minyan .minyan-name > *, #minyan .minyan-time, #minyan .minyan-countdown, #minyan .minyan-note, #minyan .minyan-msg > *'],
-    ['#music', '#music .music-stage, #music .music-foot > *, #music .music-note > *'],
+    ['#spotify-space', '#spotify-space > *'],
   ];
   for (const [outerSel, innerSel] of containers) {
     const outerEl = document.querySelector(outerSel);
-    if (!visible(outerEl)) continue; // e.g. the list in Music mode, the music pane on the board
+    if (!visible(outerEl)) continue; // e.g. the list in Music mode, the Spotify space on the board
     const outer = outerEl.getBoundingClientRect();
     for (const el of document.querySelectorAll(innerSel)) {
       if (visible(el) && !within(el.getBoundingClientRect(), outer)) problems.push(`${label(el)} spills out of ${outerSel}`);
@@ -210,17 +211,27 @@ function auditLayout() {
     }
   }
 
-  // Left column, top to bottom: live clock, UP NEXT, shul card(s) (Music mode: the next minyan)
+  // Left column, top to bottom: live clock, UP NEXT, shul card(s) (Music mode: next minyan + Close Spotify)
   // — stacked, never overlapping.
-  const stack = ['#clock', '#hero', music ? '#minyan' : '#shuls'].map((sel) => document.querySelector(sel).getBoundingClientRect());
-  if (stack[1].top < stack[0].bottom - 0.75 || stack[2].top < stack[1].bottom - 0.75) problems.push(`left column: clock / UP NEXT / ${music ? 'next minyan' : 'shul card'} overlap or out of order`);
+  const stackSels = music ? ['#clock', '#hero', '#minyan', '#spotify-close'] : ['#clock', '#hero', '#shuls'];
+  const stack = stackSels.map((sel) => document.querySelector(sel).getBoundingClientRect());
+  for (let i = 1; i < stack.length; i++) {
+    if (stack[i].top < stack[i - 1].bottom - 0.75) {
+      problems.push(`left column: ${stackSels[i - 1]} / ${stackSels[i]} overlap or out of order`);
+    }
+  }
   if (music) {
-    // Nothing in the slim column is cut off, and the column really is about a third.
+    // Nothing in the slim column is cut off, Close Spotify is large, and the column is about a third.
     const left = document.querySelector('.left');
     if (left.scrollHeight > left.clientHeight + 1 || left.scrollWidth > left.clientWidth + 1) problems.push('music: left column overflows');
     for (const sel of ['#hero', '#minyan', '#hero .hero-eyebrow', '#minyan .minyan-eyebrow']) {
       const el = document.querySelector(sel);
       if (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) problems.push(`music: ${sel} content cut off`);
+    }
+    const closeEl = document.querySelector('#spotify-close');
+    const cr = closeEl.getBoundingClientRect();
+    if (!visible(closeEl) || cr.height < 44 || cr.width < 150) {
+      problems.push(`music: #spotify-close too small or hidden (${cr.width.toFixed(0)}x${cr.height.toFixed(0)})`);
     }
     // Every block box stays inside the column. Inline text runs are checked sideways only: with a
     // tight line-height (the clock's 0.98) an inline box includes the font's empty ascender space
@@ -238,7 +249,7 @@ function auditLayout() {
       if (visible(el) && el.getBoundingClientRect().right > mr.right + 0.75) problems.push(`${label(el)} wider than the minyan card`);
     }
     const lw = left.getBoundingClientRect().width;
-    const pw = document.querySelector('#music').getBoundingClientRect().width;
+    const pw = document.querySelector('#spotify-space').getBoundingClientRect().width;
     if (Math.abs(pw / lw - 2) > 0.08) problems.push(`music: columns not 1/3 + 2/3 (${lw.toFixed(0)} / ${pw.toFixed(0)})`);
     if (visible(document.querySelector('#list')) || visible(document.querySelector('#shuls')) || visible(document.querySelector('#arc')) || visible(document.querySelector('.hero-bar'))) problems.push('music: list / shul cards / arc / progress bar still shown');
   }
@@ -407,34 +418,47 @@ function readShulOverlay() {
   };
 }
 
-/** Music mode readout. */
+/** Spotify side-window mode readout. */
 function readMusic() {
   const frames = [...document.querySelectorAll('iframe')];
-  const f = document.querySelector('#spotify-player');
-  const btn = document.querySelector('#music-btn').getBoundingClientRect();
+  const btnEl = document.querySelector('#spotify-btn');
+  const btn = btnEl.getBoundingClientRect();
+  const closeEl = document.querySelector('#spotify-close');
+  const closeRect = closeEl.getBoundingClientRect();
+  const leftRect = document.querySelector('.left').getBoundingClientRect();
   const hdr = document.querySelector('.hdr').getBoundingClientRect();
+  const noteEl = document.querySelector('#spotify-note');
   const shown = (sel) => {
     const el = document.querySelector(sel);
+    if (!el || el.hidden) return false;
     const r = el.getBoundingClientRect();
     return getComputedStyle(el).display !== 'none' && r.width > 0 && r.height > 0;
   };
   const t = (sel) => (document.querySelector(sel) || {}).textContent || '';
   return {
     view: document.documentElement.dataset.view,
-    stage: document.querySelector('#music').dataset.stage,
-    pane: shown('#music'),
+    space: shown('#spotify-space'),
     list: shown('#list'),
     frames: frames.length,
-    src: f ? f.getAttribute('src') : null,
-    allow: f ? f.getAttribute('allow') : null,
-    loading: f ? f.getAttribute('loading') : null,
-    empty: shown('.music-empty'),
-    offline: shown('.music-offline'),
-    hint: shown('.music-hint') ? t('.music-hint') : '',
-    back: shown('#music-back'),
-    pressed: document.querySelector('#music-btn').getAttribute('aria-pressed'),
-    btn: { w: btn.width, h: btn.height, inHeader: btn.top >= hdr.top - 0.5 && btn.bottom <= hdr.bottom + 0.5 && btn.right <= innerWidth },
-    stored: JSON.parse(localStorage.getItem('aishkodesh-board:music:v1') || 'null'),
+    pressed: btnEl.getAttribute('aria-pressed'),
+    btn: {
+      w: btn.width,
+      h: btn.height,
+      text: btnEl.textContent.trim(),
+      inHeader: btn.top >= hdr.top - 0.5 && btn.bottom <= hdr.bottom + 0.5 && btn.right <= innerWidth,
+    },
+    closeBtn: {
+      shown: shown('#spotify-close'),
+      w: closeRect.width,
+      h: closeRect.height,
+      text: closeEl.textContent.trim(),
+      inLeft: closeRect.left >= leftRect.left - 0.75 && closeRect.right <= leftRect.right + 0.75 && closeRect.bottom <= leftRect.bottom + 0.75,
+    },
+    note: {
+      shown: shown('#spotify-note'),
+      text: noteEl ? noteEl.textContent.trim() : '',
+    },
+    legacyKey: localStorage.getItem('aishkodesh-board:music:v1'),
     minyan: {
       state: document.querySelector('#minyan').dataset.state,
       shul: t('#minyan-shul'),
@@ -450,27 +474,60 @@ function readMusic() {
   };
 }
 
-/** A stand-in for Spotify's embed page (the real one may be unreachable from CI). */
-function spotifyStub(url) {
-  const safe = url.replace(/[<>&"]/g, '');
-  const rows = [1, 2, 3, 4, 5, 6].map((i) => `<div style="padding:7px 0;border-top:1px solid #2a2a2a">Track ${i}<span style="float:right;opacity:.6">3:0${i}</span></div>`).join('');
-  return `<!doctype html><html><head><meta charset="utf-8"><title>Stub player</title></head>` +
-    `<body style="margin:0;height:100vh;box-sizing:border-box;padding:16px;background:linear-gradient(#4b3a63,#121212 55%);color:#fff;font:14px system-ui,sans-serif;display:flex;flex-direction:column;justify-content:space-between">` +
-    `<div><div style="font-size:12px;opacity:.7;letter-spacing:.08em">TEST STUB — NOT SPOTIFY</div><div style="font-size:22px;font-weight:700;margin-top:4px">Stub playlist</div><div style="opacity:.6;font-size:11px;word-break:break-all">${safe}</div></div>` +
-    `<div>${rows}</div></body></html>`;
-}
-
-async function stubSpotify(ctx, log) {
-  await ctx.route(/^https:\/\/([a-z0-9-]+\.)*(spotify\.com|spotifycdn\.com|scdn\.co)\//, (route) => {
-    const u = route.request().url();
-    log.push(u);
-    if (new URL(u).hostname === 'open.spotify.com') return route.fulfill({ status: 200, contentType: 'text/html', body: spotifyStub(u) });
-    return route.fulfill({ status: 204, body: '' });
+/**
+ * Init script that stubs `window.open` to record URL, target name, and features, and return
+ * a fake popup window with `closed`, `close()`, and `focus()`.
+ */
+async function installWindowOpenStub(ctx) {
+  await ctx.addInitScript(() => {
+    const calls = [];
+    let blockNext = false;
+    let activeWin = null;
+    window.__openStub = {
+      calls,
+      setBlocked(v) {
+        blockNext = Boolean(v);
+      },
+      get active() {
+        return activeWin;
+      },
+      closeExternally() {
+        if (activeWin) activeWin.closed = true;
+      },
+      reset() {
+        calls.length = 0;
+        blockNext = false;
+        activeWin = null;
+      },
+    };
+    window.open = function (url, name, features) {
+      const rec = {
+        url: String(url),
+        name: String(name || ''),
+        features: String(features || ''),
+        focusCount: 0,
+        closeCount: 0,
+      };
+      calls.push(rec);
+      if (blockNext) return null;
+      const win = {
+        closed: false,
+        close() {
+          this.closed = true;
+          rec.closeCount += 1;
+        },
+        focus() {
+          rec.focusCount += 1;
+        },
+      };
+      activeWin = win;
+      return win;
+    };
   });
 }
 
-/** Errors that belong to the app (Spotify's own frame / network and the mocked weather excluded). */
-const appErrors = (errs) => errs.filter((e) => !/spotify|scdn\.co|open-meteo/i.test(e));
+/** Errors that belong to the app (mocked weather excluded). */
+const appErrors = (errs) => errs.filter((e) => !/open-meteo/i.test(e));
 
 async function verifyViewport(viewport) {
   const tag = `${viewport.width}x${viewport.height}`;
@@ -1016,131 +1073,168 @@ async function verifyViewport(viewport) {
 }
 
 /**
- * Music mode: slim zmanim column + Spotify player (stubbed). Own profile so the service worker,
- * localStorage and offline behaviour are exercised exactly as on the tablet.
+ * Spotify side-window mode: slim zmanim column + stubbed `window.open` popup. Own profile so
+ * localStorage migration, offline note, blocked popup, external close polling and reload behaviour
+ * are exercised end-to-end at 800x480, 1024x600 and 1280x800.
  */
 async function verifyMusic(viewport) {
   const tag = `${viewport.width}x${viewport.height} music`;
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), `zmanim-music-${viewport.width}-`));
   const errors = [];
-  const spotifyLog = [];
   const ctx = await launch(userDataDir, viewport);
   await mockNetwork(ctx, []);
-  await stubSpotify(ctx, spotifyLog);
+  await installWindowOpenStub(ctx);
   const page = ctx.pages()[0] || (await ctx.newPage());
   trackConsole(page, errors);
-  const spotifyResponses = [];
-  page.on('response', (r) => {
-    if (/spotify/i.test(new URL(r.url()).hostname)) spotifyResponses.push(r);
-  });
+
   const settled = async () => {
     await page.waitForFunction(() => document.querySelector('#hero-time .t-main').textContent.length > 0);
-    await page.waitForFunction(() => !/Loading/.test(document.querySelector('#minyan-msg-title').textContent) || document.querySelector('#minyan').dataset.state === 'ok' || document.documentElement.dataset.view !== 'music');
+    await page.waitForFunction(() => {
+      const shulOk = document.querySelector('#shul-0').dataset.state !== 'msg' || !/Loading/.test(document.querySelector('#shul-0 .shul-msg-title').textContent);
+      const minyanOk = document.querySelector('#minyan').dataset.state === 'ok' || !/Loading/.test(document.querySelector('#minyan-msg-title').textContent);
+      return document.documentElement.dataset.view === 'music' ? minyanOk : shulOk;
+    });
   };
-  const goAt = async (at) => {
+  const goAt = async (at, openPopup = false) => {
     await page.goto(at ? `${URL_BASE}?at=${encodeURIComponent(at)}` : URL_BASE, { waitUntil: 'load' });
     await settled();
+    if (openPopup) {
+      await page.click('#spotify-btn');
+      await settled();
+    }
     return page.evaluate(readMusic);
-  };
-  /** The stub player page has loaded inside the iframe. */
-  const frameLoaded = async () => {
-    const handle = await page.waitForSelector('#spotify-player', { timeout: 5000 });
-    const frame = await handle.contentFrame();
-    await frame.waitForSelector('body', { timeout: 5000 });
-    await frame.waitForLoadState('load');
   };
 
   await page.goto(URL_BASE, { waitUntil: 'load' });
   await page.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.ready.then(() => true));
   if (!(await page.evaluate(() => Boolean(navigator.serviceWorker.controller)))) await page.reload({ waitUntil: 'load' });
 
-  // ---- the normal board: no player, no Spotify traffic, a 44 px+ music button in the header
-  let m = await goAt('2027-04-21T10:00:00+03:00'); // Erev Pesach: the busiest header
-  let problems = await page.evaluate(auditLayout);
+  // ---- legacy storage migration: old aishkodesh-board:music:v1 is deleted on boot, never re-opened
+  await page.evaluate((k) => localStorage.setItem(k, JSON.stringify({ view: 'music', link: 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M' })), LEGACY_MUSIC_KEY);
+  await page.reload({ waitUntil: 'load' });
+  await settled();
+  let m = await page.evaluate(readMusic);
+  let openCalls = await page.evaluate(() => window.__openStub.calls);
   check(
-    `${tag}: the normal board has no Spotify iframe and loads nothing from Spotify`,
-    m.view === 'board' && m.frames === 0 && !m.pane && m.list && spotifyLog.length === 0,
-    JSON.stringify({ view: m.view, frames: m.frames, pane: m.pane, spotify: spotifyLog.length }),
+    `${tag}: boot deletes retired music storage key, starts on full board, calls no window.open, zero iframes`,
+    m.legacyKey === null && m.view === 'board' && m.list && !m.space && m.frames === 0 && openCalls.length === 0,
+    JSON.stringify({ legacyKey: m.legacyKey, view: m.view, frames: m.frames, calls: openCalls.length }),
+  );
+
+  // ---- normal board: labelled Spotify button >= 44 px, fits on Erev Pesach, no Music box in Settings
+  m = await goAt('2027-04-21T10:00:00+03:00');
+  let problems = await page.evaluate(auditLayout);
+  openCalls = await page.evaluate(() => window.__openStub.calls);
+  check(
+    `${tag}: normal board has no iframe anywhere and does not call window.open before tap`,
+    m.view === 'board' && m.frames === 0 && !m.space && m.list && openCalls.length === 0,
+    JSON.stringify({ view: m.view, frames: m.frames, calls: openCalls.length }),
   );
   check(
-    `${tag}: header music button ≥ 44 px, fits on a 2-holiday header (Erev Pesach) without clipping`,
-    m.btn.w >= 44 && m.btn.h >= 44 && m.btn.inHeader && m.pressed === 'false' && problems.length === 0,
-    `${m.btn.w.toFixed(1)}×${m.btn.h.toFixed(1)} ${problems.slice(0, 3).join('; ')}`,
+    `${tag}: header Spotify button labelled "Spotify", ≥ 44 px, fits on 2-holiday header (Erev Pesach)`,
+    m.btn.text === 'Spotify' && m.btn.w >= 44 && m.btn.h >= 44 && m.btn.inHeader && m.pressed === 'false' && problems.length === 0,
+    `"${m.btn.text}" ${m.btn.w.toFixed(1)}×${m.btn.h.toFixed(1)} ${problems.slice(0, 3).join('; ')}`,
   );
   await page.screenshot({ path: path.join(OUT, `${tag.replace(' ', '-')}-board-header.png`) });
 
-  // ---- empty state (no link saved), entered with the header button
-  m = await goAt('2026-12-13T08:00:00+02:00');
-  await page.click('#music-btn');
-  m = await page.evaluate(readMusic);
-  problems = await page.evaluate(auditLayout);
-  check(
-    `${tag}: header button enters Music mode; no link → friendly empty state, no iframe`,
-    m.view === 'music' && m.stage === 'empty' && m.empty && m.frames === 0 && m.pressed === 'true' && m.back && spotifyLog.length === 0 && problems.length === 0,
-    `${JSON.stringify({ view: m.view, stage: m.stage, frames: m.frames })} ${problems.slice(0, 3).join('; ')}`,
-  );
-  check(`${tag}: quiet sign-in hint under the player`, m.hint === 'Songs stopping after 30 seconds? Sign in again at spotify.com in this browser.', m.hint);
-  check(`${tag}: mode saved under this app's own key`, m.stored && m.stored.view === 'music', JSON.stringify(m.stored));
-  await page.screenshot({ path: path.join(OUT, `${tag.replace(' ', '-')}-empty.png`) });
-
-  // ---- empty-state button → Settings, straight to the Music box
-  await page.click('#music-setup');
+  // Settings has no Music link box and still fits without scrolling.
+  await page.click('#settings-btn');
   const st = await page.evaluate(() => {
     const el = document.querySelector('.sheet');
     const r = el.getBoundingClientRect();
-    const box = document.querySelector('#music-link');
-    const br = box.getBoundingClientRect();
     return {
       open: !document.querySelector('#settings').hidden,
-      focused: document.activeElement === box,
-      target: document.querySelector('#music-settings').classList.contains('is-target'),
-      boxVisible: br.top >= r.top && br.bottom <= r.bottom && br.bottom <= innerHeight,
-      placeholder: box.getAttribute('placeholder'),
+      musicBoxGone: !document.querySelector('#music-settings') && !document.querySelector('#music-link'),
       fits: r.top >= 0 && r.bottom <= innerHeight && el.scrollHeight <= el.clientHeight + 1,
     };
   });
-  check(
-    `${tag}: "Add a Spotify link" opens Settings straight to the Music box (focused, visible)`,
-    st.open && st.focused && st.target && st.boxVisible && st.placeholder === 'Paste a Spotify link (Share → Copy link)',
-    JSON.stringify(st),
-  );
-  check(`${tag}: settings sheet with the Music section fits without scrolling`, st.fits, JSON.stringify(st));
-  await page.screenshot({ path: path.join(OUT, `${tag.replace(' ', '-')}-settings-section.png`) });
-  // Not a Spotify link → calm one-line message, nothing saved.
-  await page.fill('#music-link', 'https://www.youtube.com/watch?v=abc');
-  await page.press('#music-link', 'Enter');
-  const bad = await page.evaluate((k) => {
-    const msg = document.querySelector('#music-msg');
-    const lh = parseFloat(getComputedStyle(msg).lineHeight) || parseFloat(getComputedStyle(msg).fontSize) * 1.2;
-    return { text: msg.textContent, err: msg.classList.contains('is-error'), oneLine: msg.getBoundingClientRect().height <= lh * 1.5, stored: JSON.parse(localStorage.getItem(k) || 'null') };
-  }, MUSIC_KEY);
-  check(`${tag}: unrecognised link → calm one-line message, nothing saved`, bad.err && bad.oneLine && /Spotify/.test(bad.text) && (!bad.stored || !bad.stored.link), JSON.stringify(bad));
-  await page.screenshot({ path: path.join(OUT, `${tag.replace(' ', '-')}-settings-invalid.png`) });
-  // Paste a real-world share link (intl-he + ?si=): recognised on paste, normalised, saved.
-  await page.fill('#music-link', `https://open.spotify.com/intl-he/playlist/${SPOTIFY_ID}?si=0123456789abcdef`);
-  await frameLoaded();
-  const good = await page.evaluate((k) => ({ value: document.querySelector('#music-link').value, msg: document.querySelector('#music-msg').textContent, stored: JSON.parse(localStorage.getItem(k) || 'null') }), MUSIC_KEY);
-  check(
-    `${tag}: pasted link (intl-he, ?si=) normalised and saved on paste`,
-    good.value === `https://open.spotify.com/playlist/${SPOTIFY_ID}` && good.stored && good.stored.link === good.value && /^Saved/.test(good.msg),
-    JSON.stringify(good),
-  );
-  await page.screenshot({ path: path.join(OUT, `${tag.replace(' ', '-')}-settings-saved.png`) });
+  check(`${tag}: Settings has no Music link box and fits without scrolling`, st.open && st.musicBoxGone && st.fits, JSON.stringify(st));
   await page.click('#settings-done');
+
+  // ---- offline: shows "Spotify needs internet", opens nothing, keeps full board
+  m = await goAt('2026-12-13T08:00:00+02:00');
+  await ctx.setOffline(true);
+  await page.waitForFunction(() => !navigator.onLine);
+  await page.click('#spotify-btn');
   m = await page.evaluate(readMusic);
+  openCalls = await page.evaluate(() => window.__openStub.calls);
+  problems = await page.evaluate(auditLayout);
   check(
-    `${tag}: player = one iframe with the official embed URL, required allow list, not lazy`,
-    m.stage === 'player' && m.frames === 1 && m.src === SPOTIFY_EMBED && m.allow === SPOTIFY_ALLOW && m.loading !== 'lazy',
-    JSON.stringify({ stage: m.stage, frames: m.frames, src: m.src, allow: m.allow, loading: m.loading }),
+    `${tag}: offline tap shows "Spotify needs internet", opens nothing, keeps full board`,
+    m.view === 'board' && m.list && m.note.shown && m.note.text === 'Spotify needs internet' && openCalls.length === 0 && m.frames === 0 && problems.length === 0,
+    `${JSON.stringify({ view: m.view, note: m.note, calls: openCalls.length })} ${problems.slice(0, 3).join('; ')}`,
+  );
+  await page.screenshot({ path: path.join(OUT, `${tag.replace(' ', '-')}-offline-note.png`) });
+  await ctx.setOffline(false);
+  await page.waitForFunction(() => navigator.onLine);
+
+  // ---- blocked popup (window.open returns null): stays on full board and shows a short note
+  await page.evaluate(() => {
+    window.__openStub.reset();
+    window.__openStub.setBlocked(true);
+  });
+  await page.click('#spotify-btn');
+  m = await page.evaluate(readMusic);
+  openCalls = await page.evaluate(() => window.__openStub.calls);
+  problems = await page.evaluate(auditLayout);
+  check(
+    `${tag}: blocked popup stays on full board and shows a short note`,
+    m.view === 'board' && m.list && openCalls.length === 1 && m.note.shown && /blocked|pop-up/i.test(m.note.text) && m.frames === 0 && problems.length === 0,
+    `${JSON.stringify({ view: m.view, note: m.note, calls: openCalls.length })} ${problems.slice(0, 3).join('; ')}`,
+  );
+  await page.screenshot({ path: path.join(OUT, `${tag.replace(' ', '-')}-blocked-note.png`) });
+  await page.evaluate(() => window.__openStub.reset());
+
+  // ---- tap Spotify: opens open.spotify.com with fixed name, right-2/3 geometry, no noopener/noreferrer
+  await page.click('#spotify-btn');
+  await settled();
+  m = await page.evaluate(readMusic);
+  const openCheck = await page.evaluate(() => {
+    const s = window.screen;
+    const availL = Number.isFinite(s.availLeft) ? s.availLeft : 0;
+    const availT = Number.isFinite(s.availTop) ? s.availTop : 0;
+    const availW = s.availWidth || s.width;
+    const availH = s.availHeight || s.height;
+    const leftCol = Math.round(availW / 3);
+    const expectedFeatures = `popup=yes,left=${Math.round(availL + leftCol)},top=${Math.round(availT)},width=${Math.max(200, Math.round(availW - leftCol))},height=${Math.max(200, Math.round(availH))}`;
+    return { call: window.__openStub.calls[0] || null, count: window.__openStub.calls.length, expectedFeatures };
+  });
+  problems = await page.evaluate(auditLayout);
+  check(
+    `${tag}: tap opens https://open.spotify.com with name '${SPOTIFY_WINDOW_NAME}', 1/3-2/3 geometry, no noopener/noreferrer`,
+    openCheck.count === 1 &&
+      openCheck.call.url === SPOTIFY_URL &&
+      openCheck.call.name === SPOTIFY_WINDOW_NAME &&
+      openCheck.call.features === openCheck.expectedFeatures &&
+      !/noopener|noreferrer/i.test(openCheck.call.features) &&
+      m.view === 'music' &&
+      m.pressed === 'true' &&
+      m.frames === 0 &&
+      problems.length === 0,
+    `${JSON.stringify(openCheck)} ${problems.slice(0, 3).join('; ')}`,
+  );
+  check(
+    `${tag}: ✕ Close Spotify button is visible, large (≥ 48 px tall) and inside the slim column`,
+    m.closeBtn.shown && m.closeBtn.text === '✕ Close Spotify' && m.closeBtn.h >= 48 && m.closeBtn.w >= 150 && m.closeBtn.inLeft,
+    JSON.stringify(m.closeBtn),
   );
 
-  // ---- layout at several moments, in each theme/time variant
+  // ---- second tap while popup is open brings it forward without opening a second window
+  await page.click('#spotify-btn');
+  const secondTap = await page.evaluate(() => ({ count: window.__openStub.calls.length, focusCount: window.__openStub.calls[0]?.focusCount || 0 }));
+  check(
+    `${tag}: second Spotify tap focuses existing window instead of opening another`,
+    secondTap.count === 1 && secondTap.focusCount >= 2,
+    JSON.stringify(secondTap),
+  );
+
+  // ---- slim column layout at all 9 moments × 3 theme/time variants
   for (const [variant, stored] of VARIANTS) {
     await page.evaluate(([k, v]) => (v ? localStorage.setItem(k, v) : localStorage.removeItem(k)), [SETTINGS_KEY, stored && JSON.stringify(stored)]);
     for (const [name, at] of MUSIC_MOMENTS) {
-      m = await goAt(at);
+      m = await goAt(at, true);
       problems = await page.evaluate(auditLayout);
-      check(`${tag} ${variant} ${name}: slim column, zero overflow/clipping`, m.view === 'music' && problems.length === 0, problems.slice(0, 4).join('; '));
+      check(`${tag} ${variant} ${name}: slim column, zero overflow/clipping, no iframe`, m.view === 'music' && m.frames === 0 && problems.length === 0, problems.slice(0, 4).join('; '));
       const ranking = await page.evaluate(() => {
         const size = (sel) => parseFloat(getComputedStyle(document.querySelector(sel)).fontSize);
         const out = [];
@@ -1165,8 +1259,7 @@ async function verifyMusic(viewport) {
         COUNTDOWN_RE.test(m.heroCd) && (!minyanShown || COUNTDOWN_RE.test(m.minyan.cd)),
         `UP NEXT "${m.heroCd}", minyan "${m.minyan.cd}"`,
       );
-      if (variant !== 'auto-12h' || ['weekday', 'midday-12h-two-digit-hour', 'erev-shabbat', 'tomorrow-pill'].includes(name)) {
-        await frameLoaded().catch(() => {});
+      if (variant !== 'auto-12h' || ['weekday', 'midday-12h-two-digit-hour', 'erev-shabbat', 'tomorrow-pill', 'ki-tisa-flagged'].includes(name)) {
         await page.screenshot({ path: path.join(OUT, `${tag.replace(' ', '-')}-${variant}-${name}.png`) });
       }
       if (variant !== 'auto-12h') continue;
@@ -1189,7 +1282,7 @@ async function verifyMusic(viewport) {
   await page.evaluate((k) => localStorage.removeItem(k), SETTINGS_KEY);
 
   // ---- the countdowns tick every second (the existing 1 s loop)
-  m = await goAt('2026-12-13T08:00:00+02:00');
+  m = await goAt('2026-12-13T08:00:00+02:00', true);
   const cd1 = await page.evaluate(() => [document.querySelector('#hero-cd').textContent, document.querySelector('#minyan-cd').textContent]);
   await page.waitForTimeout(2100);
   const cd2 = await page.evaluate(() => [document.querySelector('#hero-cd').textContent, document.querySelector('#minyan-cd').textContent]);
@@ -1209,71 +1302,55 @@ async function verifyMusic(viewport) {
   await page.click('#sov-close');
   check(`${tag}: tapping the next minyan opens the expanded shul card`, so.name === 'Aish Kodesh' && so.fits, `${so.name} fits=${so.fits}`);
 
-  // ---- leaving removes the iframe completely; re-entering builds a fresh one
-  await page.evaluate(() => (window.__oldFrame = document.querySelector('#spotify-player')));
-  await page.click('#music-back');
+  // ---- ✕ Close Spotify calls popup.close() and restores the full board
+  await page.click('#spotify-close');
   m = await page.evaluate(readMusic);
-  const gone = await page.evaluate(() => ({ connected: window.__oldFrame.isConnected, src: window.__oldFrame.getAttribute('src') }));
+  const afterClose = await page.evaluate(() => ({
+    closed: window.__openStub.active ? window.__openStub.active.closed : false,
+    closeCount: window.__openStub.calls[0]?.closeCount || 0,
+  }));
   problems = await page.evaluate(auditLayout);
   check(
-    `${tag}: "Back to board" removes the iframe (out of the DOM, src cleared) and restores the board`,
-    m.view === 'board' && m.frames === 0 && !gone.connected && gone.src === 'about:blank' && m.list && !m.pane && m.stored.view === 'board' && problems.length === 0,
-    `${JSON.stringify({ view: m.view, frames: m.frames, ...gone })} ${problems.slice(0, 3).join('; ')}`,
+    `${tag}: "✕ Close Spotify" calls popup.close() and restores the full board`,
+    m.view === 'board' && m.list && !m.space && !m.closeBtn.shown && afterClose.closed && afterClose.closeCount === 1 && m.frames === 0 && problems.length === 0,
+    `${JSON.stringify({ view: m.view, ...afterClose })} ${problems.slice(0, 3).join('; ')}`,
   );
-  await page.evaluate(() => delete window.__oldFrame);
-  await page.click('#music-btn');
-  await frameLoaded();
-  m = await page.evaluate(readMusic);
-  const inFrames = m.frames;
-  await page.click('#music-btn');
-  m = await page.evaluate(readMusic);
-  check(`${tag}: header button toggles both ways (iframe only while in Music mode)`, inFrames === 1 && m.view === 'board' && m.frames === 0, `in=${inFrames} out=${m.frames}`);
 
-  // ---- the mode survives a reload (and the 03:00 auto-reload, which is the same reload)
-  await page.click('#music-btn');
+  // ---- closing the popup another way (external ✕ / Alt+F4) returns to full board within ~2 s
+  await page.click('#spotify-btn');
+  await page.waitForFunction(() => document.documentElement.dataset.view === 'music');
+  const t0 = Date.now();
+  await page.evaluate(() => window.__openStub.closeExternally());
+  let autoBack = true;
+  try {
+    await page.waitForFunction(() => document.documentElement.dataset.view === 'board', null, { timeout: 3000 });
+  } catch {
+    autoBack = false;
+  }
+  const elapsed = Date.now() - t0;
+  m = await page.evaluate(readMusic);
+  check(
+    `${tag}: closing popup externally restores full board within ~2 s`,
+    autoBack && m.view === 'board' && m.list && elapsed <= 2800,
+    `${elapsed} ms, view=${m.view}`,
+  );
+
+  // ---- reload always returns to the full board and never calls window.open on boot
+  await page.click('#spotify-btn');
+  await page.waitForFunction(() => document.documentElement.dataset.view === 'music');
   await page.reload({ waitUntil: 'load' });
   await settled();
-  await frameLoaded();
   m = await page.evaluate(readMusic);
-  check(`${tag}: Music mode + link survive a reload`, m.view === 'music' && m.stage === 'player' && m.frames === 1 && m.src === SPOTIFY_EMBED, JSON.stringify({ view: m.view, stage: m.stage, frames: m.frames }));
-  const animated = await page.evaluate(animatedElements);
-  check(`${tag}: zero CSS animations / transitions`, animated.length === 0, animated.slice(0, 5).join(', '));
-
-  // ---- offline: calm note instead of the iframe; the player comes back on `online`
-  await ctx.setOffline(true);
-  await page.waitForFunction(() => !navigator.onLine);
-  await page.evaluate(() => window.dispatchEvent(new Event('offline')));
-  m = await page.evaluate(readMusic);
-  check(`${tag}: offline → "Music needs internet", iframe removed`, m.stage === 'offline' && m.offline && m.frames === 0, JSON.stringify({ stage: m.stage, frames: m.frames }));
-  // Offline reload (served by the SW): still Music mode, zmanim + next minyan render.
-  await page.goto(`${URL_BASE}?at=${encodeURIComponent('2026-12-13T08:00:00+02:00')}`, { waitUntil: 'load' });
-  await settled();
-  m = await page.evaluate(readMusic);
+  openCalls = await page.evaluate(() => window.__openStub.calls);
   problems = await page.evaluate(auditLayout);
   check(
-    `${tag}: offline reload keeps Music mode; zmanim + next minyan work, note shown, no iframe`,
-    m.view === 'music' && m.stage === 'offline' && m.frames === 0 && m.minyan.label === 'Shacharit' && m.minyan.time === '8:15AM' && COUNTDOWN_RE.test(m.heroCd) && problems.length === 0,
-    `${JSON.stringify({ stage: m.stage, frames: m.frames, minyan: m.minyan.label })} ${problems.slice(0, 3).join('; ')}`,
+    `${tag}: reload returns to the full board, calls no window.open, keeps no music key, zero iframes`,
+    m.view === 'board' && m.list && !m.space && openCalls.length === 0 && m.legacyKey === null && m.frames === 0 && problems.length === 0,
+    `${JSON.stringify({ view: m.view, calls: openCalls.length, legacyKey: m.legacyKey, frames: m.frames })} ${problems.slice(0, 3).join('; ')}`,
   );
-  await page.screenshot({ path: path.join(OUT, `${tag.replace(' ', '-')}-offline.png`) });
-  await ctx.setOffline(false);
-  await page.waitForFunction(() => navigator.onLine);
-  await page.evaluate(() => window.dispatchEvent(new Event('online')));
-  await frameLoaded();
-  m = await page.evaluate(readMusic);
-  check(`${tag}: back online → the player loads by itself`, m.stage === 'player' && m.frames === 1 && m.src === SPOTIFY_EMBED, JSON.stringify({ stage: m.stage, frames: m.frames }));
 
-  // ---- the service worker never serves or caches Spotify
-  const cached = await page.evaluate(async () => {
-    const out = [];
-    for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) if (/spotify|scdn/i.test(r.url)) out.push(r.url);
-    return out;
-  });
-  check(
-    `${tag}: Spotify never served by or cached in the service worker`,
-    spotifyResponses.length > 0 && spotifyResponses.every((r) => !r.fromServiceWorker()) && cached.length === 0,
-    `${spotifyResponses.length} responses; cached: ${cached.join(', ')}`,
-  );
+  const animated = await page.evaluate(animatedElements);
+  check(`${tag}: zero CSS animations / transitions`, animated.length === 0, animated.slice(0, 5).join(', '));
   check(`${tag}: zero console errors from the app`, appErrors(errors).length === 0, appErrors(errors).join(' | '));
   await ctx.close();
   fs.rmSync(userDataDir, { recursive: true, force: true });

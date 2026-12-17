@@ -24,3 +24,7 @@ export const DAILY_RELOAD_HOUR = 3;
 export const DAILY_RELOAD_MIN_UPTIME_MS = 6 * 60 * 60_000;
 /** Geolocation / reverse lookup / city search give up after this long. */
 export const LOOKUP_TIMEOUT_MS = 12_000;
+/** How often the slim view checks whether the Spotify side window was closed externally. */
+export const SPOTIFY_POLL_MS = 2_000;
+/** How long a short Spotify status note (offline / popup blocked) stays visible. */
+export const SPOTIFY_NOTE_MS = 5_000;

@@ -109,7 +109,10 @@ export class BoardUI {
   readonly overlay = $('overlay');
   readonly settingsPanel = $('settings');
   readonly settingsBtn = $('settings-btn');
-  readonly musicBtn = $('music-btn');
+  readonly spotifyBtn = $('spotify-btn');
+  readonly spotifyClose = $('spotify-close');
+  readonly spotifyFocus = $('spotify-focus');
+  private readonly spotifyNote = $('spotify-note');
 
   private readonly clock = timeEl($('clock'));
   private readonly hebHe = $('heb-he');
@@ -166,11 +169,6 @@ export class BoardUI {
   private readonly locMeta = $('loc-meta');
   private readonly locMsg = $('loc-msg');
   private readonly resultBtns: { btn: HTMLButtonElement; name: HTMLElement; sub: HTMLElement }[] = [];
-
-  readonly musicSettings = $('music-settings');
-  readonly musicForm = $('music-form') as HTMLFormElement;
-  readonly musicInput = $('music-link') as HTMLInputElement;
-  private readonly musicMsg = $('music-msg');
 
   private readonly rows = new Map<ZmanId, RowRefs>();
   /** The zman currently enlarged in the overlay (null when closed). */
@@ -313,13 +311,13 @@ export class BoardUI {
     if (this.overlayZman) this.renderOverlayRel(this.overlayZman, now);
   }
 
-  /** Normal board or Music mode: one attribute on <html> switches the layout (CSS only). */
+  /** Normal board or Spotify slim-column mode: one attribute on <html> switches the layout (CSS only). */
   setView(view: BoardView): void {
     if (this.root.dataset.view !== view) this.root.dataset.view = view;
     const music = view === 'music';
-    setAttr(this.musicBtn, 'aria-pressed', String(music));
-    setAttr(this.musicBtn, 'aria-label', music ? 'Back to board' : 'Music mode');
-    setAttr(this.musicBtn, 'title', music ? 'Back to board' : 'Music mode');
+    setAttr(this.spotifyBtn, 'aria-pressed', String(music));
+    setAttr(this.spotifyBtn, 'aria-label', music ? 'Show Spotify' : 'Spotify');
+    setAttr(this.spotifyBtn, 'title', music ? 'Bring Spotify to front' : 'Open Spotify');
   }
 
   /**
@@ -340,11 +338,14 @@ export class BoardUI {
     if (e.scrollWidth > e.clientWidth + 1) this.heroHe.hidden = true;
   }
 
-  /** Settings → Music: the saved link in the box (unless the user is editing it) + one line. */
-  renderMusicSettings(shareUrl: string, message: string, isError = false, keepInput = false): void {
-    if (!keepInput && this.musicInput.value !== shareUrl) this.musicInput.value = shareUrl;
-    setText(this.musicMsg, message);
-    this.musicMsg.classList.toggle('is-error', isError);
+  /** Short self-dismissing note (offline / popup blocked). */
+  showSpotifyNote(message: string): void {
+    setText(this.spotifyNote, message);
+    this.spotifyNote.hidden = message === '';
+  }
+
+  hideSpotifyNote(): void {
+    this.spotifyNote.hidden = true;
   }
 
   setArcPlacement(p: ArcPlacement): void {
