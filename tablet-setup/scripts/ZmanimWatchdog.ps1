@@ -195,7 +195,7 @@ function Get-KioskProfileProcess {
             $matched.Add($p)
         }
     }
-    return ,$matched.ToArray()
+    return $matched.ToArray()
 }
 
 function Get-WatchdogDecision {

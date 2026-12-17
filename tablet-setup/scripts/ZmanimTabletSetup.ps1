@@ -71,7 +71,7 @@ function Get-LargeDownloadItem {
     $results = New-Object System.Collections.Generic.List[object]
     $downloadsDir = Join-Path -Path $env:USERPROFILE -ChildPath 'Downloads'
     if (-not (Test-Path -LiteralPath $downloadsDir)) {
-        return ,$results.ToArray()
+        return $results.ToArray()
     }
     $items = Get-ChildItem -LiteralPath $downloadsDir -Force -ErrorAction SilentlyContinue
     foreach ($item in $items) {
@@ -92,7 +92,7 @@ function Get-LargeDownloadItem {
         }
     }
     $sorted = @($results | Sort-Object -Property SizeBytes -Descending)
-    return ,$sorted
+    return $sorted
 }
 
 function Get-InstalledBloatPlan {
@@ -356,7 +356,7 @@ function Get-DesiredRegistryTweak {
             NeedsChange = (-not $isMatch)
         })
     }
-    return ,$items.ToArray()
+    return $items.ToArray()
 }
 
 function Get-PopupPolicyRemovalPlan {
@@ -374,7 +374,7 @@ function Get-PopupPolicyRemovalPlan {
             })
         }
     }
-    return ,$found.ToArray()
+    return $found.ToArray()
 }
 
 function Get-ServicePlan {
@@ -415,7 +415,7 @@ function Get-ServicePlan {
             NeedsChange  = $needsChange
         })
     }
-    return ,$plan.ToArray()
+    return $plan.ToArray()
 }
 
 function Get-PowerPlan {
@@ -609,12 +609,12 @@ function Get-SetupPlan {
     $disk = Get-DiskCleanupPlan -ExistingBackup $existingBackup
     $bloat = Get-InstalledBloatPlan
     $startup = Get-StartupPlan
-    $services = Get-ServicePlan
-    $regTweaks = Get-DesiredRegistryTweak -OsBuild $osBuild
-    $popupPolicies = Get-PopupPolicyRemovalPlan
+    $services = @(Get-ServicePlan)
+    $regTweaks = @(Get-DesiredRegistryTweak -OsBuild $osBuild)
+    $popupPolicies = @(Get-PopupPolicyRemovalPlan)
     $power = Get-PowerPlan
     $kiosk = Get-KioskPlan -Browser $browser
-    $largeDownloads = Get-LargeDownloadItem
+    $largeDownloads = @(Get-LargeDownloadItem)
     $batteryCheck = Get-AcerBatteryLimitStatus
 
     [int64]$bloatBytes = 0

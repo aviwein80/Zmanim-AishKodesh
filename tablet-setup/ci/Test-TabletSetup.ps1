@@ -245,7 +245,7 @@ function Compare-Snapshot {
     }
     foreach ($a in $addedAppx) { $diffs.Add("[Appx] Unexpectedly added: $a") }
 
-    return ,$diffs.ToArray()
+    return $diffs.ToArray()
 }
 
 # --- 1. Syntax & PSScriptAnalyzer Lint ----------------------------------------
