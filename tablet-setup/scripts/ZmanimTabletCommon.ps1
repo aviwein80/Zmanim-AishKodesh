@@ -222,14 +222,14 @@ function Write-UiLine {
         $prev = [Console]::ForegroundColor
         try {
             [Console]::ForegroundColor = [ConsoleColor]::$Color
-            [Console]::WriteLine($Message)
+            Write-Information -MessageData $Message -InformationAction Continue
         }
         finally {
             [Console]::ForegroundColor = $prev
         }
     }
     else {
-        [Console]::WriteLine($Message)
+        Write-Information -MessageData $Message -InformationAction Continue
     }
 }
 

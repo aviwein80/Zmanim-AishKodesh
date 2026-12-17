@@ -344,7 +344,7 @@ function Get-DesiredRegistryTweak {
     $items = New-Object System.Collections.Generic.List[object]
     foreach ($t in $tweaks) {
         $curr = Get-RegistryValueInfo -KeyPath $t.KeyPath -Name $t.Name
-        $matches = Test-RegistryValueMatch -CurrentInfo $curr -DesiredValue $t.Value -DesiredKind $t.Kind
+        $isMatch = Test-RegistryValueMatch -CurrentInfo $curr -DesiredValue $t.Value -DesiredKind $t.Kind
         $items.Add([PSCustomObject]@{
             Category    = $t.Category
             KeyPath     = $t.KeyPath
@@ -353,7 +353,7 @@ function Get-DesiredRegistryTweak {
             Kind        = $t.Kind
             Reason      = $t.Reason
             Current     = $curr
-            NeedsChange = (-not $matches)
+            NeedsChange = (-not $isMatch)
         })
     }
     return ,$items.ToArray()
